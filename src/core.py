@@ -97,7 +97,7 @@ def run_job(index, tier, country, device, click_target):
             return True
             
         except Exception as e:
-            log(tier, f"retry later")
+            log(tier, f"error: {str(e)[:100]}")
             return False
         finally:
             context.close()
