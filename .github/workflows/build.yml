@@ -71,10 +71,6 @@ on:
         description: "Target link 10 (optional)"
         default: ""
 
-concurrency:
-  group: build-run
-  cancel-in-progress: false
-
 jobs:
   setup:
     runs-on: blacksmith-2vcpu-ubuntu-2404
