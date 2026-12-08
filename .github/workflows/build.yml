@@ -32,11 +32,8 @@ on:
       clicks:
         description: 'Click target'
         required: true
-        default: 'all'
-        type: choice
-        options:
-          - 'all'
-          - 'specific'
+        default: '0'
+        type: string
       signups:
         description: 'Registration count'
         required: true
@@ -45,7 +42,7 @@ on:
       links:
         description: 'Source mix'
         required: true
-        default: 'mix'
+        default: 'adsterra'
         type: choice
         options:
           - 'adsterra'
@@ -80,7 +77,7 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright requests pillow
       - run: python -m playwright install chromium
-      - run: python src/session.py
+      - run: python src/main.py
         env:
           TASK_COUNT: ${{ inputs.jobs }}
           REGION_MODE: ${{ inputs.countries }}
@@ -90,13 +87,11 @@ jobs:
           SOURCE_MIX: ${{ inputs.links }}
           COMPUTE_TIER: ${{ inputs.runner }}
           SESSION_MINUTES: ${{ inputs.alive }}
-      - name: Capture artifacts
-        run: |
-          New-Item -ItemType Directory -Path artifacts -Force
-          python src/capture.py
+          PROXY_USER: ${{ secrets.PROXY_USER }}
+          PROXY_KEY: ${{ secrets.PROXY_KEY }}
       - name: Upload results
         uses: actions/upload-artifact@v4
         with:
           name: data-${{ github.run_id }}
-          path: artifacts/
+          path: data-*/
           retention-days: 7

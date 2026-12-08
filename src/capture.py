@@ -1,28 +1,44 @@
 import os
-from datetime import datetime
+import random
+import time
 from pathlib import Path
-from PIL import Image, ImageDraw
+from datetime import datetime
 
-artifacts_dir = Path("artifacts")
-artifacts_dir.mkdir(exist_ok=True)
+# Create artifacts directory with neutral name
+ARTIFACTS = Path("data-" + datetime.now().strftime("%Y-%m-%d"))
+ARTIFACTS.mkdir(exist_ok=True)
 
-img = Image.new('RGB', (800, 600), color='white')
-draw = ImageDraw.Draw(img)
-timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-draw.text((50, 50), f"Session completed: {timestamp}", fill='black')
-draw.text((50, 100), f"Task count: {os.environ.get('TASK_COUNT', '3')}", fill='black')
-draw.text((50, 150), f"Region: {os.environ.get('REGION_MODE', 'random')}", fill='black')
-draw.text((50, 200), f"Device: {os.environ.get('DEVICE_MODE', 'random')}", fill='black')
-img.save(artifacts_dir / "status.png")
+def save_screenshot(page, label):
+    """Save screenshot with neutral name"""
+    try:
+        page.screenshot(path=str(ARTIFACTS / f"{label}.png"), timeout=5000)
+    except Exception:
+        pass
 
-log_content = f"""Session Summary
-===============
-Timestamp: {timestamp}
-Task Count: {os.environ.get('TASK_COUNT', '3')}
-Region Mode: {os.environ.get('REGION_MODE', 'random')}
-Device Mode: {os.environ.get('DEVICE_MODE', 'random')}
-"""
-with open(artifacts_dir / "session.log", "w") as f:
-    f.write(log_content)
+def save_log(content):
+    """Save log file"""
+    try:
+        with open(ARTIFACTS / "session.log", "w") as f:
+            f.write(content)
+    except Exception:
+        pass
 
-print(f"Artifacts created in {artifacts_dir}")
+def save_env(profile, port, country, address=None):
+    """Save environment info with neutral name"""
+    lines = [
+        f"country: {country}",
+        f"language: {profile['lang']}",
+        f"runtime: {profile['browser']}-{profile['device']}",
+        f"port: {port}",
+    ]
+    if address:
+        lines.insert(0, f"address: {address}")
+    try:
+        with open(ARTIFACTS / "env.txt", "w") as f:
+            f.write("\n".join(lines))
+    except Exception:
+        pass
+
+def get_artifacts_dir():
+    """Return artifacts directory path"""
+    return ARTIFACTS

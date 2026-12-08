@@ -1,0 +1,80 @@
+import os
+import random
+import time
+from datetime import datetime
+
+def human_scroll(page):
+    """Variable-speed scroll with random pauses"""
+    for _ in range(random.randint(3, 7)):
+        delta = random.randint(200, 600)
+        page.mouse.wheel(0, delta if random.random() > 0.2 else -delta)
+        time.sleep(random.uniform(0.4, 1.8))
+        if random.random() < 0.15:
+            time.sleep(random.uniform(1.5, 4))
+
+def random_click(page):
+    """Click an element with random offset"""
+    candidates = page.query_selector_all("a, [class*='ad'], iframe, button")
+    if not candidates:
+        return False
+    el = random.choice(candidates)
+    try:
+        box = el.bounding_box()
+        if box:
+            x = box["x"] + random.uniform(5, box["width"] - 5)
+            y = box["y"] + random.uniform(5, box["height"] - 5)
+            page.mouse.click(x, y)
+            return True
+    except Exception:
+        pass
+    try:
+        el.click()
+        return True
+    except Exception:
+        return False
+
+def is_captcha(page):
+    """Detect captcha on page"""
+    from data import CAPTCHA_SELECTORS, CAPTCHA_TEXT
+    for sel in CAPTCHA_SELECTORS:
+        try:
+            if page.query_selector(sel):
+                return True
+        except Exception:
+            pass
+    try:
+        body = page.inner_text("body").lower()
+        for t in CAPTCHA_TEXT:
+            if t in body:
+                return True
+    except Exception:
+        pass
+    return False
+
+def dismiss_dialog(page):
+    """Dismiss native permission dialogs"""
+    for sel in ('button:has-text("Block")', 'button:has-text("Allow")',
+                'button:has-text("Dismiss")', 'button:has-text("Close")',
+                '[aria-label="Close"]', '[role="button"]:has-text("×")'):
+        try:
+            btn = page.query_selector(sel)
+            if btn:
+                btn.click(timeout=2000)
+                time.sleep(0.5)
+                return True
+        except Exception:
+            pass
+    return False
+
+def check_proxy(page):
+    """Verify proxy via mylocation.org"""
+    try:
+        page.goto("http://mylocation.org/", timeout=20000, wait_until="domcontentloaded")
+        time.sleep(2)
+        return True
+    except Exception:
+        return False
+
+def wait_for_heartbeat(last_signal, timeout=30):
+    """Check if heartbeat signal received within timeout"""
+    return (time.time() - last_signal) < timeout
