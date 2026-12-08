@@ -79,6 +79,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install playwright requests pillow
+      - run: python -m playwright install chromium
       - run: python src/session.py
         env:
           TASK_COUNT: ${{ inputs.jobs }}

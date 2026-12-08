@@ -3,98 +3,131 @@ import random
 import time
 from datetime import datetime
 
-from config import (
-    generate_log_entry,
-    select_region,
-    select_device,
-    select_link,
-    human_delay,
-    generate_name,
-    generate_address,
-)
+from playwright.sync_api import sync_playwright
+
+from config import DEVICES, ADSTERRA, BLUESKY, CAPTCHA_SELECTORS, CAPTCHA_TEXT, log_line, lang_for, tz_for
+
+TIER = os.environ.get("COMPUTE_TIER", "2")
 
 
-class TaskSession:
-    def __init__(self):
-        self.task_count = int(os.environ.get("TASK_COUNT", "3"))
-        self.region_mode = os.environ.get("REGION_MODE", "random")
-        self.device_mode = os.environ.get("DEVICE_MODE", "random")
-        self.click_target = os.environ.get("CLICK_TARGET", "all")
-        self.reg_count = int(os.environ.get("REG_COUNT", "0"))
-        self.source_mix = os.environ.get("SOURCE_MIX", "mix")
-        self.compute_tier = os.environ.get("COMPUTE_TIER", "2")
-        self.session_minutes = int(os.environ.get("SESSION_MINUTES", "30"))
-        
-        self.results = []
-        self.start_time = datetime.now()
+def human_sleep(lo, hi):
+    time.sleep(random.uniform(lo, hi))
 
-    def log(self, message: str):
-        """Log with realistic formatting"""
-        print(generate_log_entry(self.compute_tier, message))
 
-    def should_click(self, index: int) -> bool:
-        """Determine if this task should have a click"""
-        if self.click_target == "all":
+def log(msg):
+    print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def pick_device(mode):
+    if mode == "manual":
+        return DEVICES["desktop"]
+    return random.choice(list(DEVICES.values()))
+
+
+def pick_link(source):
+    if source == "adsterra":
+        return random.choice(ADSTERRA)
+    if source == "bluesky":
+        return random.choice(BLUESKY)
+    return random.choice(ADSTERRA + BLUESKY)
+
+
+def is_captcha(page):
+    for sel in CAPTCHA_SELECTORS:
+        try:
+            if page.query_selector(sel):
+                return True
+        except Exception:
+            pass
+    try:
+        body = page.inner_text("body").lower()
+        for t in CAPTCHA_TEXT:
+            if t in body:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def human_scroll(page):
+    """Variable-speed scroll with random pauses and occasional scroll-up."""
+    for _ in range(random.randint(3, 7)):
+        delta = random.randint(200, 600)
+        page.mouse.wheel(0, delta if random.random() > 0.2 else -delta)
+        human_sleep(0.4, 1.8)
+        if random.random() < 0.15:
+            human_sleep(1.5, 4)
+
+
+def random_click(page):
+    """Click an ad-like element with random offset."""
+    candidates = page.query_selector_all("a, [class*='ad'], iframe")
+    if not candidates:
+        return False
+    el = random.choice(candidates)
+    try:
+        box = el.bounding_box()
+        if box:
+            x = box["x"] + random.uniform(5, box["width"] - 5)
+            y = box["y"] + random.uniform(5, box["height"] - 5)
+            page.mouse.click(x, y)
             return True
-        # Specific: random chance based on count
-        return random.random() < 0.7
+    except Exception:
+        pass
+    try:
+        el.click()
+        return True
+    except Exception:
+        return False
 
-    def should_signup(self, index: int) -> bool:
-        """Determine if this task should signup"""
-        if self.reg_count == 0:
-            return False
-        return index < self.reg_count
 
-    def run_task(self, index: int):
-        """Execute a single task"""
-        self.log(f"task {index + 1} initiated")
-        
-        # Select parameters
-        region = select_region(self.region_mode)
-        device = select_device(self.device_mode)
-        link = select_link(self.source_mix)
-        
-        # Simulate task execution
-        human_delay(1000, 5000)
-        
-        # Check if click should happen
-        if self.should_click(index):
-            self.log(f"interaction {index + 1}")
-            human_delay(500, 2000)
-        
-        # Check if signup should happen
-        if self.should_signup(index):
-            self.log(f"registration {index + 1}")
-            human_delay(2000, 8000)
-        
-        self.log(f"task {index + 1} completed")
-        
-        return {
-            "index": index,
-            "region": region,
-            "device": device,
-            "link": link,
-            "clicked": self.should_click(index),
-            "signed_up": self.should_signup(index),
-        }
+def run_task(page, idx):
+    log(log_line(TIER))
+    link = pick_link(os.environ.get("SOURCE_MIX", "mix"))
+    log(f"open {link}")
+    page.goto(link, timeout=30000, wait_until="domcontentloaded")
 
-    def run(self):
-        """Main execution loop"""
-        self.log("session initialized")
-        
-        for i in range(self.task_count):
-            self.run_task(i)
-            human_delay(2000, 10000)  # Gap between tasks
-        
-        self.log("session ended")
-        
-        # Store results
-        self.results = [self.run_task(i) for i in range(self.task_count)]
+    if is_captcha(page):
+        log("verify required")
+        return False
+
+    human_scroll(page)
+    human_sleep(2, 6)
+
+    if random.random() < 0.7:
+        if random_click(page):
+            log("interaction")
+        human_sleep(1, 4)
+
+    log("completed")
+    return True
 
 
 def main():
-    session = TaskSession()
-    session.run()
+    count = int(os.environ.get("TASK_COUNT", "3"))
+    device = pick_device(os.environ.get("DEVICE_MODE", "random"))
+    region = os.environ.get("REGION_MODE", "random")
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            user_agent=device["ua"],
+            viewport=device["viewport"],
+            has_touch=device["touch"] > 0,
+            locale=lang_for("us") if region == "random" else "en-US",
+            timezone_id=tz_for("us"),
+        )
+        page = context.new_page()
+
+        for i in range(count):
+            ok = run_task(page, i)
+            if not ok:
+                log("retry later")
+            human_sleep(2, 8)
+
+        context.close()
+        browser.close()
+    log("session ended")
 
 
 if __name__ == "__main__":
