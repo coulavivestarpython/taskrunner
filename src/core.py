@@ -32,7 +32,7 @@ def pick_link(source):
     return random.choice(ADSTERRA + BLUESKY)
 
 def run_job(index, tier, country, device, click_target):
-    """Run a single job"""
+    """Run a single job with full proxy + human behavior"""
     log(tier, f"task {index + 1} initiated")
     
     # Select link
@@ -42,11 +42,17 @@ def run_job(index, tier, country, device, click_target):
     # Build profile
     profile = build_profile(device, country, tier)
     
-    # Launch browser
+    # Port selection
+    port = free_port_scan(repo_hash_offset(os.environ.get("GITHUB_REPO_NAME", "repo")))
+    proxy = proxy_url(port, PROXY_USER, PROXY_KEY, country, refresh=9)
+    log(tier, f"connection established")
+    
+    # Launch browser with proxy
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True,
-            args=["--disable-blink-features=AutomationControlled"]
+            proxy={"server": f"http://{STICKY_HOST}:{port}"},
+            args=["--disable-blink-features=AutomationControlled", "--no-first-run"]
         )
         context = browser.new_context(
             user_agent=profile["ua"],
@@ -58,9 +64,13 @@ def run_job(index, tier, country, device, click_target):
         page = context.new_page()
         
         try:
-            # Navigate to link
-            page.goto(link, timeout=30000, wait_until="domcontentloaded")
+            # Verify proxy first
+            check_proxy(page)
             dismiss_dialog(page)
+            
+            # Navigate to target link
+            page.goto(link, timeout=30000, wait_until="domcontentloaded")
+            log(tier, f"page loaded")
             
             # Check captcha
             if is_captcha(page):
@@ -68,12 +78,17 @@ def run_job(index, tier, country, device, click_target):
                 save_screenshot(page, "captcha")
                 return False
             
+            # Wait for session duration (human-like)
+            wait_time = random.randint(60, 120)
+            log(tier, f"session active ({wait_time}s)")
+            time.sleep(wait_time)
+            
             # Human scroll
             human_scroll(page)
             save_screenshot(page, "scrolled")
             
             # Random click if target set
-            if click_target and click_target != "0":
+            if click_target and click_target > 0:
                 if random_click(page):
                     log(tier, "interaction")
                     save_screenshot(page, "clicked")
