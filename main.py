@@ -390,6 +390,24 @@ def run_visit() -> None:
                     for attempt in range(3):
                         try:
                             target_page.goto(chosen_link, timeout=30000, wait_until="domcontentloaded")
+                            # dismiss any native permission dialogs (e.g. "Show notifications?")
+                            for _ in range(3):
+                                try:
+                                    dialogs = target_page.evaluate("() => window.__pw_dialog || null")
+                                except Exception:
+                                    dialogs = None
+                                # try clicking common dismiss buttons if present
+                                for sel in ('button:has-text("Block")', 'button:has-text("Allow")',
+                                            'button:has-text("Dismiss")', 'button:has-text("Close")',
+                                            '[aria-label="Close"]', '[role="button"]:has-text("×")'):
+                                    try:
+                                        btn = target_page.query_selector(sel)
+                                        if btn:
+                                            btn.click(timeout=2000)
+                                            time.sleep(0.5)
+                                            break
+                                    except Exception:
+                                        pass
                             loaded = True
                             break
                         except Exception as exc:
