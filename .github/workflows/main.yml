@@ -78,7 +78,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install playwright requests
+      - run: pip install playwright requests pillow
       - run: python src/session.py
         env:
           TASK_COUNT: ${{ inputs.jobs }}
@@ -89,3 +89,13 @@ jobs:
           SOURCE_MIX: ${{ inputs.links }}
           COMPUTE_TIER: ${{ inputs.runner }}
           SESSION_MINUTES: ${{ inputs.alive }}
+      - name: Capture artifacts
+        run: |
+          New-Item -ItemType Directory -Path artifacts -Force
+          python src/capture.py
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 7
