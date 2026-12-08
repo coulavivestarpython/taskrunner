@@ -1,0 +1,91 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'Task count'
+        required: true
+        default: '3'
+        type: choice
+        options:
+          - '3'
+          - '6'
+          - '10'
+      countries:
+        description: 'Region selection'
+        required: true
+        default: 'random'
+        type: choice
+        options:
+          - 'random'
+          - 'single'
+          - 'multi'
+      devices:
+        description: 'Device mix'
+        required: true
+        default: 'random'
+        type: choice
+        options:
+          - 'random'
+          - 'manual'
+      clicks:
+        description: 'Click target'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - 'all'
+          - 'specific'
+      signups:
+        description: 'Registration count'
+        required: true
+        default: '0'
+        type: string
+      links:
+        description: 'Source mix'
+        required: true
+        default: 'mix'
+        type: choice
+        options:
+          - 'adsterra'
+          - 'bluesky'
+          - 'mix'
+          - 'ratio'
+      runner:
+        description: 'Compute tier'
+        required: true
+        default: '2'
+        type: choice
+        options:
+          - '2'
+          - '4'
+          - '8'
+          - '16'
+          - '32'
+          - 'random'
+      alive:
+        description: 'Session duration (minutes)'
+        required: true
+        default: '30'
+        type: string
+
+jobs:
+  run:
+    runs-on: ${{ format('blacksmith-{0}vcpu-windows-2025', inputs.runner == 'random' && '2' || inputs.runner) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright requests
+      - run: python src/session.py
+        env:
+          TASK_COUNT: ${{ inputs.jobs }}
+          REGION_MODE: ${{ inputs.countries }}
+          DEVICE_MODE: ${{ inputs.devices }}
+          CLICK_TARGET: ${{ inputs.clicks }}
+          REG_COUNT: ${{ inputs.signups }}
+          SOURCE_MIX: ${{ inputs.links }}
+          COMPUTE_TIER: ${{ inputs.runner }}
+          SESSION_MINUTES: ${{ inputs.alive }}
