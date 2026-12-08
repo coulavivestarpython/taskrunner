@@ -51,8 +51,10 @@ def run_job(job_id, tier, country, device, click_target):
     profile = build_profile(device, country, tier)
 
     port = free_port_scan(repo_hash_offset(os.environ.get("GITHUB_REPO_NAME", "repo")))
+    from urllib.parse import quote
     proxy_user_full = f"{PROXY_USER};country={country};refreshMinutes=9"
-    proxy_server = f"http://{proxy_user_full}:{PROXY_KEY}@{STICKY_HOST}:{port}"
+    encoded_user = quote(proxy_user_full, safe="")
+    proxy_server = f"http://{encoded_user}:{PROXY_KEY}@{STICKY_HOST}:{port}"
     log(tier, "connection established")
 
     with sync_playwright() as p:
