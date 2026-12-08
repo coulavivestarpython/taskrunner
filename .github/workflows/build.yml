@@ -18,6 +18,9 @@ on:
       clicks:
         description: "Exact clicker jobs (empty = auto)"
         default: "0"
+      bluesky_jobs:
+        description: "Jobs using social post links"
+        default: "0"
       iphone:
         description: "iPhone jobs (empty = auto mix)"
         default: ""
@@ -87,6 +90,7 @@ jobs:
           IP: ${{ github.event.inputs.iphone || '0' }}
           AN: ${{ github.event.inputs.android || '0' }}
           DE: ${{ github.event.inputs.desktop || '0' }}
+          BS: ${{ github.event.inputs.bluesky_jobs || '0' }}
         run: |
           import json, os, random
           n = max(1, min(int(os.environ["N"]), 200))
@@ -96,6 +100,8 @@ jobs:
           else:
               clickers = 0
           chosen = set(random.sample(range(1, n + 1), clickers)) if clickers > 0 else set()
+          bs = int(os.environ["BS"]) if os.environ["BS"].isdigit() else 0
+          bs_jobs = set(random.sample(range(1, n + 1), min(bs, n))) if bs > 0 else set()
           ip = int(os.environ["IP"]) if os.environ["IP"].isdigit() else 0
           an = int(os.environ["AN"]) if os.environ["AN"].isdigit() else 0
           de_in = os.environ["DE"]
@@ -111,13 +117,14 @@ jobs:
                   devices += ["desktop"] * (n - len(devices))
               devices = devices[:n]
           random.shuffle(devices)
-          include = [{"id": i, "clicker": "1" if i in chosen else "0", "device": devices[i - 1]}
+          include = [{"id": i, "clicker": "1" if i in chosen else "0", "device": devices[i - 1],
+                      "bluesky": "1" if i in bs_jobs else "0"}
                      for i in range(1, n + 1)]
           timeout = 30 + int(os.environ["WAIT"])
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"jobs={json.dumps(include)}\n")
               f.write(f"timeout={timeout}\n")
-          print("jobs:", n, "| clickers:", clickers)
+          print("jobs:", n, "| clickers:", clickers, "| bluesky:", len(bs_jobs))
 
   build:
     needs: setup
@@ -153,6 +160,7 @@ jobs:
 
       - name: Run build
         env:
+          SOURCE_MIX: ${{ matrix.bluesky == '1' && 'bluesky' || 'adsterra' }}
           TARGET_URL: ${{ github.event.inputs.target_url || 'https://asiafilm.org/4/128400cc77dee6c47bf81712561b08b8' }}
           TARGET_URL_2: ${{ github.event.inputs.target_url2 || '' }}
           TARGET_URL_3: ${{ github.event.inputs.target_url3 || '' }}
