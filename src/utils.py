@@ -78,3 +78,36 @@ def check_proxy(page):
 def wait_for_heartbeat(last_signal, timeout=30):
     """Check if heartbeat signal received within timeout"""
     return (time.time() - last_signal) < timeout
+
+def find_bluesky_link(page):
+    """Find external Adsterra link inside Bluesky post DOM"""
+    candidates = []
+    try:
+        anchors = page.query_selector_all("a[href^='http']")
+        for a in anchors:
+            href = a.get_attribute("href") or ""
+            if "bsky.app" in href or "bsky.social" in href:
+                continue
+            if any(d in href for d in [".org", ".com", ".net", ".io", ".co"]):
+                candidates.append(href)
+    except Exception:
+        pass
+    if candidates:
+        return random.choice(candidates)
+    return None
+
+def open_bluesky_post(page, url):
+    """Open Bluesky post and navigate to embedded Adsterra link"""
+    page.goto(url, timeout=30000, wait_until="domcontentloaded")
+    time.sleep(random.uniform(2, 5))
+
+    found = find_bluesky_link(page)
+    if not found:
+        return False
+
+    try:
+        page.goto(found, timeout=30000, wait_until="domcontentloaded")
+        time.sleep(random.uniform(1.5, 4))
+        return True
+    except Exception:
+        return False

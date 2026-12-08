@@ -9,7 +9,7 @@ from data import ADSTERRA, BLUESKY, REGIONS
 from logs import log, human_sleep
 from ports import free_port_scan, repo_hash_offset, STICKY_HOST
 from profile import pick_device, pick_country, build_profile
-from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy
+from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post
 from capture import save_env, save_port
 
 TIER = os.environ.get("COMPUTE_TIER", "2")
@@ -89,7 +89,16 @@ def run_job(job_id, tier, country, device, click_target):
         try:
             check_proxy(page)
             dismiss_dialog(page)
-            page.goto(link, timeout=30000, wait_until="domcontentloaded")
+
+            if link.startswith("https://bsky.app"):
+                log(tier, "post loading")
+                if open_bluesky_post(page, link):
+                    log(tier, "post opened")
+                else:
+                    log(tier, "post empty")
+            else:
+                page.goto(link, timeout=30000, wait_until="domcontentloaded")
+
             loaded = True
             log(tier, "page loaded")
         except Exception as e:
