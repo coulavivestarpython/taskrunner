@@ -2,12 +2,16 @@ import os
 import random
 import time
 from datetime import datetime
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 from config import DEVICES, ADSTERRA, BLUESKY, CAPTCHA_SELECTORS, CAPTCHA_TEXT, log_line, lang_for, tz_for
 
 TIER = os.environ.get("COMPUTE_TIER", "2")
+ARTIFACTS = Path("artifacts")
+ARTIFACTS.mkdir(exist_ok=True)
+SHOT_COUNT = 0
 
 
 def human_sleep(lo, hi):
@@ -49,6 +53,15 @@ def is_captcha(page):
     return False
 
 
+def capture_shot(page, label):
+    global SHOT_COUNT
+    SHOT_COUNT += 1
+    try:
+        page.screenshot(path=str(ARTIFACTS / f"shot-{SHOT_COUNT:03d}-{label}.png"))
+    except Exception:
+        pass
+
+
 def human_scroll(page):
     """Variable-speed scroll with random pauses and occasional scroll-up."""
     for _ in range(random.randint(3, 7)):
@@ -87,15 +100,20 @@ def run_task(page, idx):
     log(f"open {link}")
     page.goto(link, timeout=30000, wait_until="domcontentloaded")
 
+    capture_shot(page, "loaded")
+
     if is_captcha(page):
+        capture_shot(page, "captcha")
         log("verify required")
         return False
 
     human_scroll(page)
+    capture_shot(page, "scrolled")
     human_sleep(2, 6)
 
     if random.random() < 0.7:
         if random_click(page):
+            capture_shot(page, "clicked")
             log("interaction")
         human_sleep(1, 4)
 

@@ -1,0 +1,241 @@
+name: test
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "number of parallel jobs (1-200)"
+        default: "10"
+      country_mode:
+        description: "fixed | list | random"
+        default: "list"
+      country:
+        description: "single country (fixed mode)"
+        default: "us"
+      countries:
+        description: "comma separated (list mode)"
+        default: "us,gb,de"
+      clickers:
+        description: "exact clicker jobs (empty = auto)"
+        default: ""
+
+      iphone:
+        description: "kitni iphone jobs (khali = auto mix)"
+        default: ""
+      android:
+        description: "kitni android jobs (khali = auto mix)"
+        default: ""
+      desktop:
+        description: "kitni desktop/windows jobs (khali = auto mix)"
+        default: ""
+      wait_minutes:
+        description: "end timer minutes (0 = skip)"
+        default: "60"
+      target_url:
+        description: "target link 1"
+        default: "https://asiafilm.org/4/c6dc0f6bab48cb237c30b3fbbab81cbe"
+      target_url2:
+        description: "target link 2 (optional)"
+        default: ""
+      target_url3:
+        description: "target link 3 (optional)"
+        default: ""
+      target_url4:
+        description: "target link 4 (optional)"
+        default: ""
+      target_url5:
+        description: "target link 5 (optional)"
+        default: ""
+      target_url6:
+        description: "target link 6 (optional)"
+        default: ""
+      target_url7:
+        description: "target link 7 (optional)"
+        default: ""
+      target_url8:
+        description: "target link 8 (optional)"
+        default: ""
+      target_url9:
+        description: "target link 9 (optional)"
+        default: ""
+      target_url10:
+        description: "target link 10 (optional)"
+        default: ""
+
+concurrency:
+  group: visit-run
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    outputs:
+      jobs: ${{ steps.gen.outputs.jobs }}
+      timeout: ${{ steps.gen.outputs.timeout }}
+    steps:
+      - id: gen
+        shell: python
+        env:
+          N: ${{ github.event.inputs.jobs || '10' }}
+          WAIT: ${{ github.event.inputs.wait_minutes || '60' }}
+          CLICKERS: ${{ github.event.inputs.clickers || '' }}
+          IP: ${{ github.event.inputs.iphone || '0' }}
+          AN: ${{ github.event.inputs.android || '0' }}
+          DE: ${{ github.event.inputs.desktop || '0' }}
+        run: |
+          import json, os, random
+          n = max(1, min(int(os.environ["N"]), 200))
+          c = os.environ["CLICKERS"].strip()
+          if c and c.isdigit() and 1 <= int(c) <= n:
+              clickers = int(c)
+          else:
+              clickers = max(1, round(n * 0.15))
+          chosen = set(random.sample(range(1, n + 1), clickers))
+          ip = int(os.environ["IP"]) if os.environ["IP"].isdigit() else 0
+          an = int(os.environ["AN"]) if os.environ["AN"].isdigit() else 0
+          de_in = os.environ["DE"]
+          de = int(de_in) if de_in.isdigit() else None
+          if ip == 0 and an == 0 and not de:
+              devices = random.choices(["iphone", "android", "desktop"], weights=[45, 25, 30], k=n)
+          else:
+              ip = min(ip, n); an = min(an, n)
+              if de is None:
+                  de = max(0, n - ip - an)
+              devices = (["iphone"] * ip + ["android"] * an + ["desktop"] * de)
+              if len(devices) < n:
+                  devices += ["desktop"] * (n - len(devices))
+              devices = devices[:n]
+          random.shuffle(devices)
+          include = [{"id": i, "clicker": "1" if i in chosen else "0", "device": devices[i - 1]}
+                     for i in range(1, n + 1)]
+          timeout = 30 + int(os.environ["WAIT"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"jobs={json.dumps(include)}\n")
+              f.write(f"timeout={timeout}\n")
+          print("jobs:", n, "| clickers:", clickers)
+
+  build:
+    needs: setup
+    runs-on: blacksmith-2vcpu-windows-2025
+    timeout-minutes: ${{ fromJson(needs.setup.outputs.timeout) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.setup.outputs.jobs) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          pip install playwright requests
+          python -m playwright install chromium firefox webkit
+
+      - name: Install Opera (optional)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          try {
+            winget install --id Opera.Opera -e --silent --accept-package-agreements --accept-source-agreements --source winget
+          } catch { Write-Host "opera install skipped" }
+
+      - name: Run build
+        env:
+          TARGET_URL: ${{ github.event.inputs.target_url || 'https://asiafilm.org/4/c6dc0f6bab48cb237c30b3fbbab81cbe' }}
+          TARGET_URL_2: ${{ github.event.inputs.target_url2 || '' }}
+          TARGET_URL_3: ${{ github.event.inputs.target_url3 || '' }}
+          TARGET_URL_4: ${{ github.event.inputs.target_url4 || '' }}
+          TARGET_URL_5: ${{ github.event.inputs.target_url5 || '' }}
+          TARGET_URL_6: ${{ github.event.inputs.target_url6 || '' }}
+          TARGET_URL_7: ${{ github.event.inputs.target_url7 || '' }}
+          TARGET_URL_8: ${{ github.event.inputs.target_url8 || '' }}
+          TARGET_URL_9: ${{ github.event.inputs.target_url9 || '' }}
+          TARGET_URL_10: ${{ github.event.inputs.target_url10 || '' }}
+          PROXY_HOST: unmetered.residential.proxyrack.net
+          PROXY_USER: ${{ secrets.PROXY_USER }}
+          PROXY_KEY: ${{ secrets.PROXY_KEY }}
+          COUNTRY_MODE: ${{ github.event.inputs.country_mode || 'list' }}
+          COUNTRY: ${{ github.event.inputs.country || 'us' }}
+          COUNTRIES: ${{ github.event.inputs.countries || 'us,gb,de' }}
+          BROWSERS: "chrome,edge,firefox,opera"
+          DEVICE: ${{ matrix.device }}
+          JOB_IPHONE: ${{ github.event.inputs.iphone || '' }}
+          JOB_ANDROID: ${{ github.event.inputs.android || '' }}
+          JOB_DESKTOP: ${{ github.event.inputs.desktop || '' }}
+          IS_CLICKER: ${{ matrix.clicker }}
+          JOB_ID: build-${{ matrix.id }}
+          SESSION_MIN: "60"
+          SESSION_MAX: "120"
+          START_DELAY_MAX: "20"
+          SCREENSHOT_INTERVAL: "3"
+        run: python main.py
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-${{ matrix.id }}
+          path: output/
+          retention-days: 7
+
+      - name: Release connection
+        if: always()
+        env:
+          PROXY_HOST: unmetered.residential.proxyrack.net
+          PROXY_USER: ${{ secrets.PROXY_USER }}
+          PROXY_KEY: ${{ secrets.PROXY_KEY }}
+          WAIT_MINUTES: ${{ github.event.inputs.wait_minutes || '60' }}
+        shell: python
+        run: |
+          import json, os, time
+          import requests
+          try:
+              info = json.load(open("output/port.txt"))
+              url = "http://{}:{}@{}:{}".format(
+                  info["username"], os.environ["PROXY_KEY"],
+                  os.environ["PROXY_HOST"], info["port"])
+              proxies = {"http": url, "https": url}
+              try:
+                  requests.get("http://api.proxyrack.net/release", proxies=proxies, timeout=30)
+                  print("connection released")
+              except Exception:
+                  print("release failed, auto release in 3 minutes...")
+                  time.sleep(180)
+                  requests.get("http://api.proxyrack.net/release", proxies=proxies, timeout=30)
+                  print("connection released (retry)")
+          except Exception as exc:
+              print("release skipped:", exc)
+          # timer minutes file me likh do (timer step env-free rahega)
+          try:
+              with open("timer_minutes.txt", "w") as f:
+                  f.write((os.environ.get("WAIT_MINUTES", "60") or "60").strip())
+          except Exception:
+              pass
+          # GITHUB_ENV clear - timer step ki log me koi env na dikhe
+          try:
+              p = os.environ.get("GITHUB_ENV")
+              if p and os.path.exists(p):
+                  open(p, "w").close()
+          except Exception:
+              pass
+
+      - name: Timer
+        if: always()
+        shell: pwsh
+        run: |
+          $mins = 60
+          try { $mins = [int]((Get-Content timer_minutes.txt -Raw).Trim()) } catch { }
+          if ($mins -gt 0) {
+            Write-Host "waiting $mins minutes..."
+            Start-Sleep -Seconds ($mins * 60)
+            Write-Host "timer done"
+          } else {
+            Write-Host "timer skipped"
+          }
