@@ -80,6 +80,7 @@ def run_job(job_id, tier, country, device, click_target):
             locale=profile["lang"],
             timezone_id=profile["tz"],
             device_scale_factor=profile["dpr"],
+            ignore_https_errors=True,
             record_video_dir=str(MEDIA),
             record_video_size=profile["viewport"],
         )

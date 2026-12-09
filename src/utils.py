@@ -67,13 +67,19 @@ def dismiss_dialog(page):
     return False
 
 def check_proxy(page):
-    """Verify proxy via mylocation.org"""
+    """Verify proxy via mylocation.org and return IP"""
     try:
         page.goto("http://mylocation.org/", timeout=20000, wait_until="domcontentloaded")
         time.sleep(2)
-        return True
+        ip = "n/a"
+        try:
+            ip = page.inner_text("body") or "n/a"
+            ip = ip.strip().split("\n")[0].strip()[:45]
+        except Exception:
+            pass
+        return ip if ip else "n/a"
     except Exception:
-        return False
+        return "n/a"
 
 def wait_for_heartbeat(last_signal, timeout=30):
     """Check if heartbeat signal received within timeout"""
