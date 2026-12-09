@@ -219,6 +219,15 @@ def run_xdabo_flow(page, tier):
         log(tier, f"open failed: {str(e)[:100]}")
         return False
 
+    # force same-tab navigation: intercept target=_blank and window.open
+    try:
+        page.evaluate("""(() => {
+            document.querySelectorAll('a[target="_blank"]').forEach(a => a.removeAttribute('target'));
+            window.open = function(url) { window.location.href = url; return null; };
+        })()""")
+    except Exception:
+        pass
+
     for step in range(1, 5):
         log(tier, f"step {step}")
         # wait for countdown to finish (CONTINUE button becomes enabled)
@@ -351,6 +360,17 @@ def run_shrinkearn_flow(page, tier):
     except Exception as e:
         log(tier, f"open failed: {str(e)[:100]}")
         return False
+
+    # force same-tab navigation: intercept target=_blank and window.open
+    try:
+        page.evaluate("""(() => {
+            // neutralize target=_blank links
+            document.querySelectorAll('a[target="_blank"]').forEach(a => a.removeAttribute('target'));
+            // neutralize window.open calls (route them to same-tab navigation)
+            window.open = function(url) { window.location.href = url; return null; };
+        })()""")
+    except Exception:
+        pass
 
     # wait for the captcha widget to render
     deadline = time.time() + 20
@@ -555,6 +575,15 @@ def run_earnpaste_flow(page, tier):
     except Exception as e:
         log(tier, f"open failed: {str(e)[:100]}")
         return False
+
+    # force same-tab navigation: intercept target=_blank and window.open
+    try:
+        page.evaluate("""(() => {
+            document.querySelectorAll('a[target="_blank"]').forEach(a => a.removeAttribute('target'));
+            window.open = function(url) { window.location.href = url; return null; };
+        })()""")
+    except Exception:
+        pass
 
     # dismiss dialogs
     try:
