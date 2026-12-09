@@ -137,9 +137,7 @@ def run_job(job_id, tier, country, device, click_target):
                         pass
 
                 try:
-                    down = random.random() > 0.2
-                    page.mouse.wheel(0, random.randint(120, 550) * (1 if down else -1))
-                    time.sleep(random.uniform(0.4, 1.8))
+                    human_scroll(page)
                 except Exception:
                     pass
 

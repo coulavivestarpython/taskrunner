@@ -4,13 +4,17 @@ import time
 from datetime import datetime
 
 def human_scroll(page):
-    """Variable-speed scroll with random pauses"""
-    for _ in range(random.randint(3, 7)):
-        delta = random.randint(200, 600)
-        page.mouse.wheel(0, delta if random.random() > 0.2 else -delta)
-        time.sleep(random.uniform(0.4, 1.8))
+    """Gradual human-like scrolling with pauses and natural corrections"""
+    steps = random.randint(6, 12)
+    for i in range(steps):
         if random.random() < 0.15:
-            time.sleep(random.uniform(1.5, 4))
+            delta = -random.randint(60, 180)  # occasional scroll up
+        else:
+            delta = random.randint(80, 350)
+        page.mouse.wheel(0, delta)
+        time.sleep(random.uniform(0.3, 1.2))
+        if random.random() < 0.18:
+            time.sleep(random.uniform(1.0, 3.0))  # hesitation pause
 
 def random_click(page):
     """Click an element with random offset"""
