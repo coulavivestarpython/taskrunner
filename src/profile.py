@@ -34,9 +34,9 @@ def pick_browser(device):
 def pick_country(mode, countries=None):
     """Pick country based on mode — includes REGIONS + MIDDLE_EAST (150 total)"""
     all_countries = list(REGIONS.keys()) + [c for c in MIDDLE_EAST if c not in REGIONS]
-    if mode == "single":
+    if mode in ("fixed", "single"):
         return countries[0] if countries else random.choice(all_countries)
-    if mode == "multi" and countries:
+    if mode in ("list", "multi") and countries:
         return random.choice(countries)
     return random.choice(all_countries)
 
