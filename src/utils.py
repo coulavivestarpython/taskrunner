@@ -203,18 +203,30 @@ def solve_gate(page, gate="turnstile"):
     if not token:
         return False
 
-    # hand the token to the site's own handler so its countdown starts
+    # fill the response input the server reads on submit + notify the site's handler
     try:
         applied = page.evaluate(
             """(token) => {
-                const el = document.querySelector('.cf-turnstile[data-sitekey]');
-                if (el) {
-                    const cb = el.getAttribute('data-callback');
-                    if (cb && typeof window[cb] === 'function') { window[cb](token); return 'callback'; }
-                }
+                let filled = false;
                 const inp = document.querySelector('textarea[name="cf-turnstile-response"], input[name="cf-turnstile-response"]');
-                if (inp) { inp.value = token; return 'input'; }
-                return null;
+                if (inp) { inp.value = token; filled = true; }
+                else {
+                    const widget = document.querySelector('.cf-turnstile[data-sitekey]');
+                    if (widget) {
+                        const el = document.createElement('input');
+                        el.type = 'hidden';
+                        el.name = 'cf-turnstile-response';
+                        el.value = token;
+                        widget.appendChild(el);
+                        filled = true;
+                    }
+                }
+                const w = document.querySelector('.cf-turnstile[data-sitekey]');
+                if (w) {
+                    const cb = w.getAttribute('data-callback');
+                    if (cb && typeof window[cb] === 'function') { window[cb](token); }
+                }
+                return filled;
             }""",
             token,
         )
@@ -222,7 +234,7 @@ def solve_gate(page, gate="turnstile"):
         applied = None
 
     time.sleep(random.uniform(1.5, 3.0))
-    return applied is not None
+    return applied is not False and applied is not None
 
 
 def button_enabled(page, texts):
@@ -276,6 +288,16 @@ def handle_gate_flow(page):
             body = page.inner_text("body").lower()[:2000]
         except Exception:
             return True
+
+        # --- Failed verify page: "We couldn't verify your visit" -> reload and retry ---
+        if "couldn't verify" in body or "couldn\u2019t verify" in body or "can't be opened" in body:
+            time.sleep(random.uniform(2.0, 5.0))
+            try:
+                page.reload(timeout=30000, wait_until="domcontentloaded")
+            except Exception:
+                return False
+            time.sleep(random.uniform(1.5, 3.0))
+            continue
 
         # --- Gate page: "Just a quick check" with checkbox + countdown ---
         if "quick check" in body or "complete the check" in body:
