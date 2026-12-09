@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 from data import ADSTERRA, BLUESKY, REGIONS
 from logs import log, human_sleep
-from ports import unique_port, repo_hash_offset, STICKY_HOST
+from ports import unique_port, repo_hash_offset, STICKY_HOST, STICKY_PORTS
 from profile import pick_device, pick_country, build_profile
 from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post
 from capture import save_env, save_port
