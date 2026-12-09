@@ -214,42 +214,109 @@ def click_button_text(page, texts):
     return False
 
 
-def handle_gate_flow(page):
-    """Handle the gate page flow: solve check, then Continue/Get Link steps"""
-    body = ""
-    try:
-        body = page.inner_text("body").lower()[:2000]
-    except Exception:
-        pass
-
-    if "quick check" in body or "complete the check" in body:
-        solve_gate(page)
-        click_button_text(page, ["Continue", "Confirm", "Verify"])
-        time.sleep(random.uniform(1.5, 3.5))
-        return True
-
-    if "start timer" in body:
-        click_button_text(page, ["Start timer"])
-        time.sleep(random.uniform(0.8, 2.0))
-
-    if "wait for the timer" in body:
-        deadline = time.time() + 30
-        while time.time() < deadline:
+def wait_and_click(page, texts, timeout=45):
+    """Wait until a matching button is visible AND enabled, then click it"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        for t in texts:
             try:
-                if "done" in page.inner_text("body").lower()[:2000]:
-                    break
+                btn = page.query_selector(f"button:has-text('{t}')")
+                if btn and btn.is_visible() and btn.is_enabled():
+                    btn.click(timeout=3000)
+                    time.sleep(random.uniform(1.0, 2.5))
+                    return True
             except Exception:
-                break
-            time.sleep(1.0)
-        click_button_text(page, ["Continue", "Get Link"])
-        return True
-
-    if "thanks for watching" in body:
-        click_button_text(page, ["Get Link", "Continue"])
-        return True
-
-    if "all done" in body:
-        click_button_text(page, ["Continue", "Get Link"])
-        return True
-
+                pass
+        time.sleep(1.0)
     return False
+
+
+def handle_gate_flow(page):
+    """Handle gate pages: solve check -> wait countdown -> Continue -> timer steps"""
+    for _ in range(6):
+        body = ""
+        try:
+            body = page.inner_text("body").lower()[:2000]
+        except Exception:
+            return True
+
+        # --- Gate page: "Just a quick check" with checkbox + countdown ---
+        if "quick check" in body or "complete the check" in body:
+            # 1. click the real checkbox inside the Turnstile iframe (cross-origin allowed)
+            clicked = False
+            try:
+                frame = page.frame_locator("iframe[src*='challenges.cloudflare.com']")
+                frame.locator("input[type='checkbox'], label, div[role='checkbox']").first.click(timeout=3000)
+                clicked = True
+            except Exception:
+                pass
+            if not clicked:
+                try:
+                    box = page.query_selector(".cf-turnstile")
+                    if box and box.is_visible():
+                        box.click(timeout=3000)
+                        clicked = True
+                except Exception:
+                    pass
+
+            time.sleep(random.uniform(1.0, 2.0))
+
+            # 2. wait for auto-pass (widget validates on its own)
+            deadline = time.time() + 20
+            passed = False
+            while time.time() < deadline:
+                try:
+                    t = page.inner_text("body").lower()
+                    if "success" in t or "thanks for waiting" in t:
+                        passed = True
+                        break
+                except Exception:
+                    break
+                time.sleep(1.0)
+
+            # 3. still stuck? solve via API and insert token
+            if not passed:
+                solve_gate(page)
+                time.sleep(3)
+
+            # 4. wait for countdown to finish, then click enabled Continue
+            if wait_and_click(page, ["Continue"], timeout=60):
+                continue
+            return False
+
+        # --- Timer page step 1: "Press Start timer to begin" ---
+        if "start timer" in body:
+            click_button_text(page, ["Start timer"])
+            time.sleep(random.uniform(0.8, 2.0))
+            continue
+
+        # --- Timer running: "Wait for the timer, then scroll to ..." ---
+        if "wait for the timer" in body:
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                try:
+                    if "done" in page.inner_text("body").lower()[:2000]:
+                        break
+                except Exception:
+                    break
+                time.sleep(1.0)
+            if "get link" in body:
+                wait_and_click(page, ["Get Link"], timeout=30)
+            else:
+                wait_and_click(page, ["Continue"], timeout=30)
+            continue
+
+        # --- Interstitial: "Thanks for watching" ---
+        if "thanks for watching" in body:
+            click_button_text(page, ["Get Link", "Continue"])
+            continue
+
+        # --- "All done" state ---
+        if "all done" in body:
+            click_button_text(page, ["Continue", "Get Link"])
+            continue
+
+        # nothing matched -> flow done
+        return True
+
+    return True
