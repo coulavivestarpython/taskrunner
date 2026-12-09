@@ -76,7 +76,7 @@ on:
 
 jobs:
   setup:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: avrea-ubuntu-latest
     outputs:
       jobs: ${{ steps.gen.outputs.jobs }}
       timeout: ${{ steps.gen.outputs.timeout }}
@@ -128,7 +128,7 @@ jobs:
 
   build:
     needs: setup
-    runs-on: blacksmith-${{ github.event.inputs.runner || '2' }}vcpu-windows-2025
+    runs-on: avrea-windows-2025-${{ github.event.inputs.runner || '2' }}-vcpu
     timeout-minutes: ${{ fromJson(needs.setup.outputs.timeout) }}
     strategy:
       fail-fast: false
