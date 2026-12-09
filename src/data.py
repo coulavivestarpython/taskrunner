@@ -147,27 +147,57 @@ DEFAULT_TZ = "UTC"
 # Device profiles
 DEVICES = {
     "android": {
-        "ua": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        "ua_base": "Mozilla/5.0 (Linux; Android 14; Pixel 8)",
         "viewport": {"width": 390, "height": 844},
         "touch": 5,
         "dpr": 2.6,
         "platform": "Linux armv81",
     },
     "ios": {
-        "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1",
+        "ua_base": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X)",
         "viewport": {"width": 390, "height": 844},
         "touch": 5,
         "dpr": 3,
         "platform": "iPhone",
     },
     "desktop": {
-        "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "ua_base": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         "viewport": {"width": 1366, "height": 768},
         "touch": 0,
         "dpr": 1,
         "platform": "Win32",
     },
 }
+
+# Real browser UAs — appended to device base per browser
+BROWSER_UA = {
+    "android": {
+        "chrome": " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        "edge": " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 EdgA/120.0.0.0",
+        "firefox": " Gecko/121.0 Firefox/121.0",
+        "opera": " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 OPR/76.0.0.0",
+    },
+    "ios": {
+        "safari": " AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1",
+        "chrome": " AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.6099.119 Mobile/15E148 Safari/604.1",
+    },
+    "desktop": {
+        "chrome": " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "edge": " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+        "firefox": " Gecko/20100101 Firefox/121.0",
+        "opera": " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 OPR/106.0.0.0",
+    },
+}
+
+def make_ua(device, browser):
+    """Build real UA string: device base + browser suffix"""
+    base = DEVICES[device]["ua_base"]
+    if browser == "firefox":
+        # Firefox has a different format entirely — build from scratch
+        if device == "desktop":
+            return "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0"
+        return "Mozilla/5.0 (Android 14; Mobile; rv:121.0) Gecko/121.0 Firefox/121.0"
+    return base + BROWSER_UA[device][browser]
 
 # Browser per device
 BROWSERS = {

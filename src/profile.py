@@ -1,5 +1,5 @@
 import random
-from data import DEVICES, BROWSERS, REGIONS, MIDDLE_EAST, lang_for, tz_for, resolve_lang
+from data import DEVICES, BROWSERS, REGIONS, MIDDLE_EAST, make_ua, lang_for, tz_for, resolve_lang
 
 # Screen resolutions (mobile + desktop)
 MOBILE_SIZES = [
@@ -46,18 +46,20 @@ def screen_size(device):
         return random.choice(MOBILE_SIZES)
     return random.choice(DESKTOP_SIZES)
 
-def build_profile(device, country, tier):
-    """Build complete browser profile"""
+def build_profile(device, country, tier, browser=None):
+    """Build complete browser profile with real UA"""
     dev = DEVICES[device]
-    browser = pick_browser(device)
+    browser = browser or pick_browser(device)
     lang = resolve_lang(country)
     tz = tz_for(country)
     w, h = screen_size(device)
-    
+
+    ua = make_ua(device, browser)
+
     return {
         "device": device,
         "browser": browser,
-        "ua": dev["ua"],
+        "ua": ua,
         "viewport": dev["viewport"],
         "touch": dev["touch"],
         "dpr": dev["dpr"],
