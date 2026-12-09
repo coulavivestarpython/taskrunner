@@ -14,6 +14,8 @@ DESKTOP_SIZES = [
 
 def pick_device(mode, ios_count=0, android_count=0, desktop_count=0):
     """Pick device based on mode or manual counts"""
+    if mode in DEVICES:
+        return mode
     if mode == "manual":
         # Return devices based on counts
         devices = []

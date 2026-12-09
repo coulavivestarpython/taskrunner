@@ -162,10 +162,9 @@ def run_job(job_id, tier, country, device, click_target):
 def main():
     log(TIER, "session initialized")
 
-    country = pick_country(REGION_MODE, list(REGIONS.keys()))
-    device = pick_device(DEVICE_MODE)
-
     for i in range(TASK_COUNT):
+        country = pick_country(REGION_MODE, list(REGIONS.keys()))
+        device = pick_device(DEVICE_MODE)
         run_job(f"job-{i + 1}", TIER, country, device, CLICK_TARGET)
         human_sleep(2, 8)
 
