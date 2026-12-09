@@ -40,7 +40,7 @@ on:
         description: "Stop after the check is cleared (yes | no)"
         default: "yes"
       source:
-        description: "Source mode (adsterra | bluesky | xdabo | shrinkearn)"
+        description: "Source mode (adsterra | bluesky | xdabo | shrinkearn | earnpaste)"
         default: "adsterra"
         type: choice
         options:
@@ -48,6 +48,7 @@ on:
           - "bluesky"
           - "xdabo"
           - "shrinkearn"
+          - "earnpaste"
       runner:
         description: "Compute tier"
         default: "2"
@@ -175,7 +176,7 @@ jobs:
 
       - name: Run build
         env:
-          SOURCE_MIX: ${{ github.event.inputs.source == 'xdabo' && 'xdabo' || (github.event.inputs.source == 'shrinkearn' && 'shrinkearn' || (matrix.bluesky == '1' && 'bluesky' || 'adsterra')) }}
+          SOURCE_MIX: ${{ github.event.inputs.source == 'xdabo' && 'xdabo' || (github.event.inputs.source == 'shrinkearn' && 'shrinkearn' || (github.event.inputs.source == 'earnpaste' && 'earnpaste' || (matrix.bluesky == '1' && 'bluesky' || 'adsterra'))) }}
           TARGET_URL: ${{ github.event.inputs.target_url || 'https://asiafilm.org/4/128400cc77dee6c47bf81712561b08b8' }}
           TARGET_URL_2: ${{ github.event.inputs.target_url2 || '' }}
           TARGET_URL_3: ${{ github.event.inputs.target_url3 || '' }}
@@ -194,6 +195,7 @@ jobs:
           COUNTRIES: ${{ github.event.inputs.countries_list || 'us,gb,de' }}
           LINK_MODE: ${{ github.event.inputs.link_mode || 'random' }}
           SOLVGATE_KEY: ${{ secrets.SOLVGATE_KEY }}
+          TWOCAPTCHA_KEY: ${{ secrets.TWOCAPTCHA_KEY }}
           GATE_ONLY: ${{ github.event.inputs.gate_only || 'yes' }}
           BROWSERS: "chrome,edge,firefox,opera"
           DEVICE: ${{ matrix.device }}

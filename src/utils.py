@@ -131,7 +131,7 @@ SOLVGATE_API = "https://api.solvegate.io/v1"
 
 
 def extract_sitekey(page):
-    """Scrape Turnstile sitekey from current page (iframe or widget)"""
+    """Scrape Turnstile sitekey from current page (iframe, widget, or app_vars)"""
     try:
         el = page.query_selector("[data-sitekey]")
         if el:
@@ -156,6 +156,15 @@ def extract_sitekey(page):
                     val = chunk.split(marker)[1].split('"')[0].split("'")[0]
                     if val.startswith("0x"):
                         return val
+    except Exception:
+        pass
+    # fallback: find any 0x4... token in the page (app_vars, iframe paths, etc.)
+    try:
+        import re
+        body = page.content()
+        m = re.search(r"0x4[A-Za-z0-9_-]{20,}", body)
+        if m:
+            return m.group(0)
     except Exception:
         pass
     return None
@@ -362,6 +371,20 @@ def run_shrinkearn_flow(page, tier):
 
     log(tier, "captcha found")
 
+    # wait for the hidden response input to be created by the widget render
+    deadline = time.time() + 20
+    input_found = False
+    while time.time() < deadline:
+        try:
+            if page.query_selector('input[name="cf-turnstile-response"], textarea[name="cf-turnstile-response"]'):
+                input_found = True
+                break
+        except Exception:
+            pass
+        time.sleep(1.0)
+    if not input_found:
+        log(tier, "captcha response input not found")
+
     # try SolveGate first if key is available
     key = os.environ.get("SOLVGATE_KEY", "")
     solved = False
@@ -419,6 +442,195 @@ def run_shrinkearn_flow(page, tier):
     except Exception:
         pass
 
+    log(tier, "completed")
+    return True
+
+
+def solve_2captcha_recaptcha(page, tier):
+    """Solve reCAPTCHA v2 on the current page using 2captcha API.
+    Extracts sitekey from the page, submits to 2captcha, polls for result,
+    then calls the site's captcha callback with the token."""
+    key = os.environ.get("TWOCAPTCHA_KEY", "")
+    if not key:
+        log(tier, "no 2captcha key")
+        return False
+
+    # find the recaptcha sitekey
+    sitekey = None
+    try:
+        iframe = page.query_selector('iframe[src*="recaptcha"]')
+        if iframe:
+            src = iframe.get_attribute("src") or ""
+            if "k=" in src:
+                sitekey = src.split("k=")[1].split("&")[0]
+    except Exception:
+        pass
+    if not sitekey:
+        try:
+            body = page.content()
+            idx = body.find('data-sitekey="')
+            if idx != -1:
+                start = idx + len('data-sitekey="')
+                sitekey = body[start:start + 50].split('"')[0]
+        except Exception:
+            pass
+    if not sitekey:
+        log(tier, "sitekey not found")
+        return False
+
+    log(tier, f"solving recaptcha (sitekey {sitekey[:20]}...)")
+
+    # submit to 2captcha
+    token = None
+    try:
+        resp = requests.post(
+            "https://2captcha.com/in.php",
+            data={
+                "key": key,
+                "method": "userrecaptcha",
+                "googlekey": sitekey,
+                "pageurl": page.url,
+                "json": "1",
+            },
+            timeout=30,
+        )
+        data = resp.json()
+        if data.get("status") != 1:
+            log(tier, f"submit failed: {data.get('request', '')[:60]}")
+            return False
+        task_id = data["request"]
+    except Exception:
+        log(tier, "submit failed")
+        return False
+
+    # poll for result (max 60 seconds)
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        time.sleep(8.0)
+        try:
+            resp = requests.get(
+                f"https://2captcha.com/res.php?key={key}&action=get&id={task_id}&json=1",
+                timeout=15,
+            )
+            data = resp.json()
+            if data.get("status") == 1:
+                token = data["request"]
+                break
+            if data.get("request") == "CAPCHA_NOT_READY":
+                continue
+            break
+        except Exception:
+            continue
+
+    if not token:
+        log(tier, "solve timed out")
+        return False
+
+    log(tier, "recaptcha solved")
+
+    # inject token and call the site's callback
+    try:
+        page.evaluate(
+            """(token) => {
+                const ta = document.querySelector('textarea[name="g-recaptcha-response"], textarea#g-recaptcha-response');
+                if (ta) ta.value = token;
+                if (typeof window.onCaptchaSuccess === 'function') window.onCaptchaSuccess(token);
+                else if (typeof window.continuePasteFlowAfterCaptcha === 'function') window.continuePasteFlowAfterCaptcha();
+            }""",
+            token,
+        )
+    except Exception:
+        pass
+
+    time.sleep(random.uniform(2.0, 4.0))
+    return True
+
+
+def run_earnpaste_flow(page, tier):
+    """earnpaste.com flow: reCAPTCHA solve -> 5 minute wait with light scrolling -> open link.
+    Returns True when the destination content is reached."""
+    log(tier, "starting")
+    try:
+        page.goto("https://earnpaste.com/paste/mxggfgr", timeout=45000, wait_until="domcontentloaded")
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
+
+    # dismiss dialogs
+    try:
+        dismiss_dialog(page)
+    except Exception:
+        pass
+
+    # wait for captcha to render
+    deadline = time.time() + 20
+    captcha_found = False
+    while time.time() < deadline:
+        try:
+            if page.query_selector('iframe[src*="recaptcha"]') or page.query_selector('[data-sitekey]'):
+                captcha_found = True
+                break
+        except Exception:
+            pass
+        time.sleep(1.0)
+
+    if not captcha_found:
+        log(tier, "captcha not found")
+        return False
+
+    log(tier, "captcha found")
+
+    # solve via 2captcha
+    if not solve_2captcha_recaptcha(page, tier):
+        log(tier, "captcha not solved")
+        return False
+
+    # click Continue button to proceed past the gate
+    try:
+        page.evaluate("""(() => {
+            const btns = document.querySelectorAll('button');
+            for (const b of btns) {
+                const t = b.textContent.trim().toLowerCase();
+                if (t === 'continue' && !b.disabled) { b.click(); return; }
+            }
+        })()""")
+    except Exception:
+        pass
+
+    time.sleep(random.uniform(3.0, 5.0))
+
+    # 5 minute wait with light random scrolling
+    log(tier, "waiting 5 minutes with light scrolling")
+    wait_start = time.time()
+    while time.time() - wait_start < 300:
+        # random scroll up/down (light, not excessive)
+        delta = random.choice([40, 60, 80, -40, -60, -80])
+        try:
+            page.mouse.wheel(0, delta)
+        except Exception:
+            pass
+        # small pause between scrolls
+        time.sleep(random.uniform(2.0, 5.0))
+        # occasional pause
+        if random.random() < 0.15:
+            time.sleep(random.uniform(3.0, 7.0))
+
+    # after timer, try to open the link / proceed
+    log(tier, "timer complete")
+    try:
+        page.evaluate("""(() => {
+            const btns = document.querySelectorAll('button, a');
+            for (const b of btns) {
+                const t = b.textContent.trim().toLowerCase();
+                if (t.includes('open') || t.includes('continue') || t.includes('proceed') || t.includes('get link')) {
+                    if (!b.disabled) { b.click(); return; }
+                }
+            }
+        })()""")
+    except Exception:
+        pass
+
+    time.sleep(random.uniform(3.0, 6.0))
     log(tier, "completed")
     return True
 

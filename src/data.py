@@ -253,6 +253,9 @@ XDABO = [
 SHRINEARN = [
     "https://srnky.com/Bgb06RY",
 ]
+EARNPASTE = [
+    "https://earnpaste.com/paste/mxggfgr",
+]
 
 # Middle East countries -> Arabic language (mandatory)
 MIDDLE_EAST = {
