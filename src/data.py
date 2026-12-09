@@ -101,6 +101,31 @@ BLUESKY = [
     "https://bsky.app/profile/techthings.bsky.social/post/3n3wlbzsyi224",
 ]
 
+# Middle East countries -> Arabic language (mandatory)
+MIDDLE_EAST = {
+    "sa": "ar-SA", "ae": "ar-AE", "eg": "ar-EG", "ma": "ar-MA", "dz": "ar-DZ",
+    "tn": "ar-TN", "ly": "ar-LY", "jo": "ar-JO", "lb": "ar-LB", "sy": "ar-SY",
+    "iq": "ar-IQ", "ir": "ar-IR", "ye": "ar-YE", "om": "ar-OM", "bh": "ar-BH",
+    "kw": "ar-KW", "qa": "ar-QA", "ps": "ar-PS",
+}
+
+# Top 50 countries by web traffic -> use own language
+TOP_50 = {
+    "us", "cn", "in", "jp", "de", "gb", "fr", "br", "ru", "kr",
+    "it", "ca", "es", "mx", "id", "tr", "au", "nl", "sa", "pl",
+    "tw", "th", "va", "sg", "my", "ph", "vn", "ua", "eg", "co",
+    "ir", "ar", "ro", "nl", "ch", "at", "be", "cl", "pe", "ve",
+    "ec", "gt", "cu", "do", "hn", "ni", "sv", "cr", "pa", "uy", "py",
+}
+
+def resolve_lang(country):
+    """Middle East -> Arabic, top 50 -> own language, rest -> English"""
+    if country in MIDDLE_EAST:
+        return MIDDLE_EAST[country]
+    if country in TOP_50:
+        return REGIONS.get(country, (DEFAULT_LANG, DEFAULT_TZ))[0]
+    return "en-US"
+
 # Captcha patterns
 CAPTCHA_SELECTORS = [
     "iframe[src*='captcha']", "iframe[src*='turnstile']",

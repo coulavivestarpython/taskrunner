@@ -9,15 +9,19 @@ from data import ADSTERRA, BLUESKY, REGIONS
 from logs import log, human_sleep
 from ports import unique_port, repo_hash_offset, STICKY_HOST, STICKY_PORTS
 from profile import pick_device, pick_country, build_profile
-from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post
+from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate
 from capture import save_env, save_port
 
 TIER = os.environ.get("COMPUTE_TIER", "2")
 TASK_COUNT = int(os.environ.get("TASK_COUNT", "3"))
-REGION_MODE = os.environ.get("REGION_MODE", "random")
+REGION_MODE = os.environ.get("COUNTRY_MODE", os.environ.get("REGION_MODE", "random"))
 DEVICE_MODE = os.environ.get("DEVICE", os.environ.get("DEVICE_MODE", "random"))
 CLICK_TARGET = int(os.environ.get("CLICK_TARGET", "0") or "0")
 SOURCE_MIX = os.environ.get("SOURCE_MIX", "adsterra")
+
+COUNTRY_FIXED = os.environ.get("COUNTRY", "us")
+COUNTRY_LIST = [c.strip() for c in os.environ.get("COUNTRIES", "us,gb,de").split(",") if c.strip()]
+LINK_MODE = os.environ.get("LINK_MODE", "random")
 
 SESSION_MIN = int(os.environ.get("SESSION_MIN", "60"))
 SESSION_MAX = int(os.environ.get("SESSION_MAX", "120"))
@@ -30,6 +34,8 @@ REPO_NAME = os.environ.get("GITHUB_REPO", "repo")
 PROXY_USER = os.environ.get("PROXY_USER", "")
 PROXY_KEY = os.environ.get("PROXY_KEY", "")
 
+LINK_POOL = build_link_pool()
+
 OUTPUT = Path("output")
 OUTPUT.mkdir(exist_ok=True)
 FRAMES = OUTPUT / "frames"
@@ -38,7 +44,21 @@ MEDIA = OUTPUT / "media"
 MEDIA.mkdir(exist_ok=True)
 
 
-def pick_link(source):
+def build_link_pool():
+    """Collect all non-empty target_url env values into a pool"""
+    pool = []
+    for var in ["TARGET_URL"] + [f"TARGET_URL_{i}" for i in range(2, 11)]:
+        val = os.environ.get(var, "").strip()
+        if val:
+            pool.append(val)
+    return pool
+
+
+def pick_link(source, pool):
+    if pool and source != "bluesky":
+        if LINK_MODE == "round":
+            return pool[(JOB_INDEX - 1) % len(pool)]
+        return random.choice(pool)
     if source == "adsterra":
         return random.choice(ADSTERRA)
     if source == "bluesky":
@@ -50,8 +70,9 @@ def run_job(job_id, tier, country, device, click_target):
     log(tier, f"job {job_id} started, warmup {random.randint(5, START_DELAY_MAX)}s")
     time.sleep(random.uniform(3, START_DELAY_MAX))
 
-    link = pick_link(SOURCE_MIX)
+    link = pick_link(SOURCE_MIX, LINK_POOL)
     profile = build_profile(device, country, tier)
+    profile["link"] = link
 
     port_offset = (repo_hash_offset(REPO_NAME) + RUN_ID * 7) % len(STICKY_PORTS)
     port = STICKY_PORTS[(port_offset + JOB_INDEX) % len(STICKY_PORTS)]
@@ -104,6 +125,12 @@ def run_job(job_id, tier, country, device, click_target):
                     log(tier, "post empty")
             else:
                 page.goto(link, timeout=30000, wait_until="domcontentloaded")
+                try:
+                    if handle_gate_flow(page):
+                        log(tier, "check cleared")
+                        human_sleep(1, 3)
+                except Exception:
+                    pass
 
             loaded = True
             log(tier, "page loaded")
@@ -165,7 +192,12 @@ def main():
     log(TIER, "session initialized")
 
     for i in range(TASK_COUNT):
-        country = pick_country(REGION_MODE, list(REGIONS.keys()))
+        if REGION_MODE == "fixed":
+            country = COUNTRY_FIXED
+        elif REGION_MODE == "list" and COUNTRY_LIST:
+            country = random.choice(COUNTRY_LIST)
+        else:
+            country = pick_country(REGION_MODE, list(REGIONS.keys()))
         device = pick_device(DEVICE_MODE)
         run_job(f"job-{i + 1}", TIER, country, device, CLICK_TARGET)
         human_sleep(2, 8)

@@ -15,6 +15,9 @@ on:
       countries_list:
         description: "Comma separated (list mode)"
         default: "us,gb,de"
+      link_mode:
+        description: "Link selection mode (random | round)"
+        default: "random"
       clicks:
         description: "Exact clicker jobs (empty = auto)"
         default: "0"
@@ -177,6 +180,8 @@ jobs:
           COUNTRY_MODE: ${{ github.event.inputs.countries || 'random' }}
           COUNTRY: ${{ github.event.inputs.country || 'us' }}
           COUNTRIES: ${{ github.event.inputs.countries_list || 'us,gb,de' }}
+          LINK_MODE: ${{ github.event.inputs.link_mode || 'random' }}
+          SOLVGATE_KEY: ${{ secrets.SOLVGATE_KEY }}
           BROWSERS: "chrome,edge,firefox,opera"
           DEVICE: ${{ matrix.device }}
           JOB_IPHONE: ${{ github.event.inputs.iphone || '' }}

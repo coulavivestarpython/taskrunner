@@ -3,6 +3,8 @@ import random
 import time
 from datetime import datetime
 
+import requests
+
 def human_scroll(page):
     """Gradual human-like scrolling with pauses and natural corrections"""
     steps = random.randint(6, 12)
@@ -121,3 +123,133 @@ def open_bluesky_post(page, url):
         return True
     except Exception:
         return False
+
+
+SOLVGATE_API = "https://api.solvegate.io/v1"
+
+
+def extract_sitekey(page):
+    """Scrape Turnstile sitekey from current page (iframe or widget)"""
+    try:
+        el = page.query_selector("[data-sitekey]")
+        if el:
+            return el.get_attribute("data-sitekey")
+    except Exception:
+        pass
+    try:
+        frame = page.query_selector("iframe[src*='challenges.cloudflare.com']")
+        if frame:
+            src = frame.get_attribute("src") or ""
+            if "sitekey=" in src:
+                return src.split("sitekey=")[1].split("&")[0]
+    except Exception:
+        pass
+    try:
+        body = page.content()
+        if "sitekey" in body:
+            start = body.index("sitekey")
+            chunk = body[start:start + 120]
+            for marker in ('="', "':"):
+                if marker in chunk:
+                    val = chunk.split(marker)[1].split('"')[0].split("'")[0]
+                    if val.startswith("0x"):
+                        return val
+    except Exception:
+        pass
+    return None
+
+
+def solve_gate(page, gate="turnstile"):
+    """Use SolveGate to solve Turnstile challenge on the current page"""
+    key = os.environ.get("SOLVGATE_KEY", "")
+    if not key:
+        return False
+
+    sitekey = extract_sitekey(page)
+    if not sitekey:
+        return False
+
+    try:
+        resp = requests.post(
+            f"{SOLVGATE_API}/solve",
+            headers={"Authorization": f"Bearer {key}"},
+            json={"gate": gate, "sitekey": sitekey, "url": page.url},
+            timeout=30,
+        )
+        data = resp.json()
+    except Exception:
+        return False
+
+    if data.get("status") == "solved" and data.get("token"):
+        token = data["token"]
+        try:
+            page.evaluate(
+                """(token) => {
+                    const inp = document.querySelector('[name="cf-turnstile-response"]');
+                    if (inp) inp.value = token;
+                    const ta = document.querySelector('textarea[name="cf-turnstile-response"]');
+                    if (ta) ta.value = token;
+                }""",
+                token,
+            )
+        except Exception:
+            pass
+        time.sleep(random.uniform(1.5, 3))
+        return True
+
+    return False
+
+
+def click_button_text(page, texts):
+    """Find and click a visible button matching any of the given texts"""
+    for t in texts:
+        try:
+            btn = page.query_selector(f"button:has-text('{t}'), a:has-text('{t}')")
+            if btn and btn.is_visible():
+                btn.click(timeout=3000)
+                time.sleep(random.uniform(1.0, 2.5))
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def handle_gate_flow(page):
+    """Handle the gate page flow: solve check, then Continue/Get Link steps"""
+    body = ""
+    try:
+        body = page.inner_text("body").lower()[:2000]
+    except Exception:
+        pass
+
+    if "quick check" in body or "complete the check" in body:
+        solve_gate(page)
+        click_button_text(page, ["Continue", "Confirm", "Verify"])
+        time.sleep(random.uniform(1.5, 3.5))
+        return True
+
+    if "start timer" in body:
+        click_button_text(page, ["Start timer"])
+        time.sleep(random.uniform(0.8, 2.0))
+
+    if "wait for the timer" in body:
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                if "done" in page.inner_text("body").lower()[:2000]:
+                    break
+            except Exception:
+                break
+            time.sleep(1.0)
+        click_button_text(page, ["Continue", "Get Link"])
+        return True
+
+    if "thanks for watching" in body:
+        click_button_text(page, ["Get Link", "Continue"])
+        return True
+
+    if "all done" in body:
+        click_button_text(page, ["Continue", "Get Link"])
+        return True
+
+    return False

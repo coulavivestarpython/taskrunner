@@ -1,5 +1,5 @@
 import random
-from data import DEVICES, BROWSERS, REGIONS, lang_for, tz_for
+from data import DEVICES, BROWSERS, REGIONS, lang_for, tz_for, resolve_lang
 
 # Screen resolutions (mobile + desktop)
 MOBILE_SIZES = [
@@ -50,7 +50,7 @@ def build_profile(device, country, tier):
     """Build complete browser profile"""
     dev = DEVICES[device]
     browser = pick_browser(device)
-    lang = lang_for(country)
+    lang = resolve_lang(country)
     tz = tz_for(country)
     w, h = screen_size(device)
     
