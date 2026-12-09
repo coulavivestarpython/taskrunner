@@ -289,8 +289,8 @@ def handle_gate_flow(page):
         except Exception:
             return True
 
-        # --- Failed verify page: "We couldn't verify your visit" -> reload and retry ---
-        if "couldn't verify" in body or "couldn\u2019t verify" in body or "can't be opened" in body:
+        # --- Failed verify page: "couldn't verify/confirm" -> retry the check ---
+        if "couldn't verify" in body or "couldn\u2019t verify" in body or "can't be opened" in body or "couldn't confirm" in body or "couldn\u2019t confirm" in body:
             time.sleep(random.uniform(2.0, 5.0))
             try:
                 page.reload(timeout=30000, wait_until="domcontentloaded")
@@ -298,6 +298,12 @@ def handle_gate_flow(page):
                 return False
             time.sleep(random.uniform(1.5, 3.0))
             continue
+
+        # --- Success state: check already passed, press Continue ---
+        if "thanks for waiting" in body:
+            if wait_and_click(page, ["Continue"], timeout=15):
+                continue
+            return False
 
         # --- Gate page: "Just a quick check" with checkbox + countdown ---
         if "quick check" in body or "complete the check" in body:
