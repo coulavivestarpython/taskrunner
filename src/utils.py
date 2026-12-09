@@ -553,11 +553,7 @@ def run_earnpaste_flow(page, tier):
     try:
         page.goto("https://earnpaste.com/paste/mxggfgr", timeout=45000, wait_until="domcontentloaded")
     except Exception as e:
-        err = str(e)
-        if "TUNNEL" in err or "CONNECTION" in err:
-            log(tier, f"proxy tunnel failed, retrying direct: {err[:60]}")
-            return False
-        log(tier, f"open failed: {err[:100]}")
+        log(tier, f"open failed: {str(e)[:100]}")
         return False
 
     # dismiss dialogs
