@@ -289,8 +289,8 @@ def handle_gate_flow(page):
         except Exception:
             return True
 
-        # --- Failed verify page: "couldn't verify/confirm" -> retry the check ---
-        if "couldn't verify" in body or "couldn\u2019t verify" in body or "can't be opened" in body or "couldn't confirm" in body or "couldn\u2019t confirm" in body:
+        # --- Failed verify page: "couldn't verify/confirm" or session expired -> retry ---
+        if any(s in body for s in ("couldn't verify", "couldn\u2019t verify", "can't be opened", "couldn't confirm", "couldn\u2019t confirm", "session has expired", "session expired")):
             time.sleep(random.uniform(2.0, 5.0))
             try:
                 page.reload(timeout=30000, wait_until="domcontentloaded")
