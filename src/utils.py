@@ -345,18 +345,12 @@ def handle_gate_flow(page):
 
         # --- Gate page: "Just a quick check" with checkbox + countdown ---
         if "quick check" in body or "complete the check" in body:
-            # 1. click the real checkbox inside the Turnstile widget
-            ticked = False
-            for _ in range(3):
-                if tick_turnstile(page):
-                    ticked = True
-                    break
-                time.sleep(random.uniform(1.0, 2.0))
+            # 1. quick tick attempt (no loop, no long waits)
+            tick_turnstile(page)
+            time.sleep(random.uniform(1.5, 3.0))
 
-            time.sleep(random.uniform(1.0, 2.0))
-
-            # 2. wait for the widget to validate on its own (residential IPs often pass silently)
-            deadline = time.time() + 15
+            # 2. short wait for auto-pass (residential IPs often pass silently)
+            deadline = time.time() + 5
             passed = False
             while time.time() < deadline:
                 try:
@@ -368,13 +362,13 @@ def handle_gate_flow(page):
                     break
                 time.sleep(1.0)
 
-            # 3. still stuck? solve via API and hand token to the site's handler
+            # 3. still stuck? solve via API immediately
             if not passed:
                 solve_gate(page)
 
             # 4. wait for countdown to finish, then click enabled Continue
-            if wait_and_click(page, ["Continue"], timeout=45):
-                time.sleep(random.uniform(1.5, 3.0))
+            if wait_and_click(page, ["Continue"], timeout=20):
+                time.sleep(random.uniform(1.0, 2.0))
                 continue
             return False
 
