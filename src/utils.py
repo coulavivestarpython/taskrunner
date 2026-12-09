@@ -169,34 +169,71 @@ def solve_gate(page, gate="turnstile"):
     if not sitekey:
         return False
 
+    headers = {"Authorization": f"Bearer {key}"}
+    token = None
+
     try:
         resp = requests.post(
             f"{SOLVGATE_API}/solve",
-            headers={"Authorization": f"Bearer {key}"},
+            headers=headers,
             json={"gate": gate, "sitekey": sitekey, "url": page.url},
             timeout=30,
         )
         data = resp.json()
+        token = data.get("token") if data.get("status") == "solved" else None
+        solve_id = data.get("id") or data.get("solve_id")
+
+        # still pending? poll until solved or give up
+        if not token and solve_id:
+            deadline = time.time() + 40
+            while time.time() < deadline:
+                time.sleep(2.0)
+                try:
+                    poll = requests.get(f"{SOLVGATE_API}/solve/{solve_id}", headers=headers, timeout=15).json()
+                except Exception:
+                    continue
+                if poll.get("status") == "solved":
+                    token = poll.get("token")
+                    break
+                if poll.get("status") in ("failed", "error"):
+                    break
     except Exception:
         return False
 
-    if data.get("status") == "solved" and data.get("token"):
-        token = data["token"]
+    if not token:
+        return False
+
+    # hand the token to the site's own handler so its countdown starts
+    try:
+        applied = page.evaluate(
+            """(token) => {
+                const el = document.querySelector('.cf-turnstile[data-sitekey]');
+                if (el) {
+                    const cb = el.getAttribute('data-callback');
+                    if (cb && typeof window[cb] === 'function') { window[cb](token); return 'callback'; }
+                }
+                const inp = document.querySelector('textarea[name="cf-turnstile-response"], input[name="cf-turnstile-response"]');
+                if (inp) { inp.value = token; return 'input'; }
+                return null;
+            }""",
+            token,
+        )
+    except Exception:
+        applied = None
+
+    time.sleep(random.uniform(1.5, 3.0))
+    return applied is not None
+
+
+def button_enabled(page, texts):
+    """True if a matching button exists and is enabled"""
+    for t in texts:
         try:
-            page.evaluate(
-                """(token) => {
-                    const inp = document.querySelector('[name="cf-turnstile-response"]');
-                    if (inp) inp.value = token;
-                    const ta = document.querySelector('textarea[name="cf-turnstile-response"]');
-                    if (ta) ta.value = token;
-                }""",
-                token,
-            )
+            btn = page.query_selector(f"button:has-text('{t}')")
+            if btn and btn.is_visible() and btn.is_enabled():
+                return True
         except Exception:
             pass
-        time.sleep(random.uniform(1.5, 3))
-        return True
-
     return False
 
 
@@ -246,7 +283,7 @@ def handle_gate_flow(page):
             clicked = False
             try:
                 frame = page.frame_locator("iframe[src*='challenges.cloudflare.com']")
-                frame.locator("input[type='checkbox'], label, div[role='checkbox']").first.click(timeout=3000)
+                frame.locator("label, input[type='checkbox'], div[role='checkbox']").first.click(timeout=3000)
                 clicked = True
             except Exception:
                 pass
@@ -261,26 +298,26 @@ def handle_gate_flow(page):
 
             time.sleep(random.uniform(1.0, 2.0))
 
-            # 2. wait for auto-pass (widget validates on its own)
-            deadline = time.time() + 20
+            # 2. wait for the widget to validate on its own (residential IPs often pass silently)
+            deadline = time.time() + 15
             passed = False
             while time.time() < deadline:
                 try:
                     t = page.inner_text("body").lower()
-                    if "success" in t or "thanks for waiting" in t:
+                    if "thanks for waiting" in t or "success" in t or button_enabled(page, ["Continue"]):
                         passed = True
                         break
                 except Exception:
                     break
                 time.sleep(1.0)
 
-            # 3. still stuck? solve via API and insert token
+            # 3. still stuck? solve via API and hand token to the site's handler
             if not passed:
                 solve_gate(page)
-                time.sleep(3)
 
             # 4. wait for countdown to finish, then click enabled Continue
-            if wait_and_click(page, ["Continue"], timeout=60):
+            if wait_and_click(page, ["Continue"], timeout=45):
+                time.sleep(random.uniform(1.5, 3.0))
                 continue
             return False
 
