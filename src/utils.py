@@ -159,6 +159,44 @@ def extract_sitekey(page):
     return None
 
 
+def tick_turnstile(page):
+    """Click the real Turnstile checkbox and verify it ticks"""
+    # find the widget container
+    widget = page.query_selector(".cf-turnstile")
+    if not widget or not widget.is_visible():
+        return False
+
+    box = widget.bounding_box()
+    if not box:
+        return False
+
+    # the checkbox is at the left side of the widget, vertically centered
+    x = box["x"] + 28
+    y = box["y"] + box["height"] / 2
+
+    # move mouse there first (like a real user), then click
+    page.mouse.move(x, y)
+    time.sleep(random.uniform(0.2, 0.6))
+    page.mouse.click(x, y)
+    time.sleep(random.uniform(0.5, 1.0))
+
+    # verify: check if the iframe checkbox state changed to checked
+    try:
+        frames = page.frames
+        for f in frames:
+            if "challenges.cloudflare.com" in (f.url or ""):
+                cb = f.query_selector("input[type='checkbox']")
+                if cb and cb.is_checked():
+                    return True
+                # also check for the visual tick (success state)
+                tick = f.query_selector("[class*='checked'], [class*='success'], .type-success")
+                if tick:
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def solve_gate(page, gate="turnstile"):
     """Use SolveGate to solve Turnstile challenge on the current page"""
     key = os.environ.get("SOLVGATE_KEY", "")
@@ -307,22 +345,13 @@ def handle_gate_flow(page):
 
         # --- Gate page: "Just a quick check" with checkbox + countdown ---
         if "quick check" in body or "complete the check" in body:
-            # 1. click the real checkbox inside the Turnstile iframe (cross-origin allowed)
-            clicked = False
-            try:
-                frame = page.frame_locator("iframe[src*='challenges.cloudflare.com']")
-                frame.locator("label, input[type='checkbox'], div[role='checkbox']").first.click(timeout=3000)
-                clicked = True
-            except Exception:
-                pass
-            if not clicked:
-                try:
-                    box = page.query_selector(".cf-turnstile")
-                    if box and box.is_visible():
-                        box.click(timeout=3000)
-                        clicked = True
-                except Exception:
-                    pass
+            # 1. click the real checkbox inside the Turnstile widget
+            ticked = False
+            for _ in range(3):
+                if tick_turnstile(page):
+                    ticked = True
+                    break
+                time.sleep(random.uniform(1.0, 2.0))
 
             time.sleep(random.uniform(1.0, 2.0))
 
