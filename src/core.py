@@ -82,10 +82,13 @@ def run_job(job_id, tier, country, device, click_target):
     port = STICKY_PORTS[(port_offset + JOB_INDEX) % len(STICKY_PORTS)]
     log(tier, "connection established")
 
+    # Build unique proxy username with country + session for fresh IP per job
+    proxy_user = f"{PROXY_USER};country={country};session={job_id}"
+
     with sync_playwright() as p:
         proxy_cfg = {
             "server": f"http://{STICKY_HOST}:{port}",
-            "username": PROXY_USER,
+            "username": proxy_user,
             "password": PROXY_KEY,
         }
         try:
