@@ -34,15 +34,6 @@ REPO_NAME = os.environ.get("GITHUB_REPO", "repo")
 PROXY_USER = os.environ.get("PROXY_USER", "")
 PROXY_KEY = os.environ.get("PROXY_KEY", "")
 
-LINK_POOL = build_link_pool()
-
-OUTPUT = Path("output")
-OUTPUT.mkdir(exist_ok=True)
-FRAMES = OUTPUT / "frames"
-FRAMES.mkdir(exist_ok=True)
-MEDIA = OUTPUT / "media"
-MEDIA.mkdir(exist_ok=True)
-
 
 def build_link_pool():
     """Collect all non-empty target_url env values into a pool"""
@@ -52,6 +43,16 @@ def build_link_pool():
         if val:
             pool.append(val)
     return pool
+
+
+LINK_POOL = build_link_pool()
+
+OUTPUT = Path("output")
+OUTPUT.mkdir(exist_ok=True)
+FRAMES = OUTPUT / "frames"
+FRAMES.mkdir(exist_ok=True)
+MEDIA = OUTPUT / "media"
+MEDIA.mkdir(exist_ok=True)
 
 
 def pick_link(source, pool):
