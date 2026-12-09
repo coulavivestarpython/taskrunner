@@ -15,7 +15,7 @@ from capture import save_env, save_port
 TIER = os.environ.get("COMPUTE_TIER", "2")
 TASK_COUNT = int(os.environ.get("TASK_COUNT", "3"))
 REGION_MODE = os.environ.get("REGION_MODE", "random")
-DEVICE_MODE = os.environ.get("DEVICE_MODE", "random")
+DEVICE_MODE = os.environ.get("DEVICE", os.environ.get("DEVICE_MODE", "random"))
 CLICK_TARGET = int(os.environ.get("CLICK_TARGET", "0") or "0")
 SOURCE_MIX = os.environ.get("SOURCE_MIX", "adsterra")
 
@@ -87,8 +87,9 @@ def run_job(job_id, tier, country, device, click_target):
         page = context.new_page()
 
         loaded = False
+        proxy_ip = "n/a"
         try:
-            check_proxy(page)
+            proxy_ip = check_proxy(page)
             dismiss_dialog(page)
 
             if link.startswith("https://bsky.app"):
@@ -154,7 +155,7 @@ def run_job(job_id, tier, country, device, click_target):
             except Exception:
                 pass
 
-    save_env(profile, port, country)
+    save_env(profile, port, country, proxy_ip)
     save_port(port, f"{PROXY_USER};country={country};refreshMinutes=9")
 
 
