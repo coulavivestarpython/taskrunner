@@ -24,6 +24,8 @@ SESSION_MAX = int(os.environ.get("SESSION_MAX", "120"))
 START_DELAY_MAX = int(os.environ.get("START_DELAY_MAX", "20"))
 SCREENSHOT_INTERVAL = int(os.environ.get("SCREENSHOT_INTERVAL", "3"))
 JOB_INDEX = int(os.environ.get("JOB_INDEX", "0") or "0")
+RUN_ID = int(os.environ.get("RUN_ID", "0") or "0")
+REPO_NAME = os.environ.get("GITHUB_REPO", "repo")
 
 PROXY_USER = os.environ.get("PROXY_USER", "")
 PROXY_KEY = os.environ.get("PROXY_KEY", "")
@@ -51,7 +53,8 @@ def run_job(job_id, tier, country, device, click_target):
     link = pick_link(SOURCE_MIX)
     profile = build_profile(device, country, tier)
 
-    port = unique_port(repo_hash_offset(os.environ.get("GITHUB_REPO_NAME", "repo")), JOB_INDEX)
+    port_offset = (repo_hash_offset(REPO_NAME) + RUN_ID * 7) % len(STICKY_PORTS)
+    port = STICKY_PORTS[(port_offset + JOB_INDEX) % len(STICKY_PORTS)]
     log(tier, "connection established")
 
     with sync_playwright() as p:

@@ -185,6 +185,9 @@ jobs:
           IS_CLICKER: ${{ matrix.clicker }}
           JOB_INDEX: ${{ matrix.id }}
           JOB_ID: build-${{ matrix.id }}
+          GITHUB_REPO: ${{ github.event.repository.name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
           SESSION_MIN: "60"
           SESSION_MAX: "120"
           START_DELAY_MAX: "20"
