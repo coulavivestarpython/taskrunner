@@ -1,5 +1,5 @@
 import random
-from data import DEVICES, BROWSERS, REGIONS, lang_for, tz_for, resolve_lang
+from data import DEVICES, BROWSERS, REGIONS, MIDDLE_EAST, lang_for, tz_for, resolve_lang
 
 # Screen resolutions (mobile + desktop)
 MOBILE_SIZES = [
@@ -32,8 +32,8 @@ def pick_browser(device):
     return random.choice(browsers)
 
 def pick_country(mode, countries=None):
-    """Pick country based on mode"""
-    all_countries = list(REGIONS.keys())
+    """Pick country based on mode — includes REGIONS + MIDDLE_EAST (150 total)"""
+    all_countries = list(REGIONS.keys()) + [c for c in MIDDLE_EAST if c not in REGIONS]
     if mode == "single":
         return countries[0] if countries else random.choice(all_countries)
     if mode == "multi" and countries:

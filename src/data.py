@@ -53,7 +53,93 @@ REGIONS = {
     "sv": ("es-SV", "America/El_Salvador"),
     "cr": ("es-CR", "America/Costa_Rica"),
     "pa": ("es-PA", "America/Panama"),
+    # --- expansion to top 150 (il excluded) ---
+    "ro": ("ro-RO", "Europe/Bucharest"),
+    "ch": ("de-CH", "Europe/Zurich"),
+    "at": ("de-AT", "Europe/Vienna"),
+    "be": ("nl-BE", "Europe/Brussels"),
+    "se": ("sv-SE", "Europe/Stockholm"),
+    "no": ("nb-NO", "Europe/Oslo"),
+    "dk": ("da-DK", "Europe/Copenhagen"),
+    "fi": ("fi-FI", "Europe/Helsinki"),
+    "ie": ("en-IE", "Europe/Dublin"),
+    "pt": ("pt-PT", "Europe/Lisbon"),
+    "cz": ("cs-CZ", "Europe/Prague"),
+    "gr": ("el-GR", "Europe/Athens"),
+    "hu": ("hu-HU", "Europe/Budapest"),
+    "ua": ("uk-UA", "Europe/Kyiv"),
+    "rs": ("sr-RS", "Europe/Belgrade"),
+    "bg": ("bg-BG", "Europe/Sofia"),
+    "hr": ("hr-HR", "Europe/Zagreb"),
+    "sk": ("sk-SK", "Europe/Bratislava"),
+    "si": ("sl-SI", "Europe/Ljubljana"),
+    "lt": ("lt-LT", "Europe/Vilnius"),
+    "lv": ("lv-LV", "Europe/Riga"),
+    "ee": ("et-EE", "Europe/Tallinn"),
+    "by": ("be-BY", "Europe/Minsk"),
+    "md": ("ro-MD", "Europe/Chisinau"),
+    "al": ("sq-AL", "Europe/Tirane"),
+    "mk": ("mk-MK", "Europe/Skopje"),
+    "ba": ("bs-BA", "Europe/Sarajevo"),
+    "is": ("is-IS", "Atlantic/Reykjavik"),
+    "cy": ("el-CY", "Asia/Nicosia"),
+    "mt": ("mt-MT", "Europe/Malta"),
+    "lu": ("lb-LU", "Europe/Luxembourg"),
+    "tw": ("zh-TW", "Asia/Taipei"),
+    "hk": ("zh-HK", "Asia/Hong_Kong"),
+    "kz": ("kk-KZ", "Asia/Almaty"),
+    "az": ("az-AZ", "Asia/Baku"),
+    "ge": ("ka-GE", "Asia/Tbilisi"),
+    "am": ("hy-AM", "Asia/Yerevan"),
+    "lk": ("si-LK", "Asia/Colombo"),
+    "np": ("ne-NP", "Asia/Kathmandu"),
+    "mm": ("my-MM", "Asia/Yangon"),
+    "kh": ("km-KH", "Asia/Phnom_Penh"),
+    "la": ("lo-LA", "Asia/Vientiane"),
+    "mv": ("dv-MV", "Indian/Maldives"),
+    "af": ("ps-AF", "Asia/Kabul"),
+    "pg": ("en-PG", "Pacific/Port_Moresby"),
+    "nz": ("en-NZ", "Pacific/Auckland"),
+    "sd": ("ar-SD", "Africa/Khartoum"),
+    "cm": ("fr-CM", "Africa/Douala"),
+    "ci": ("fr-CI", "Africa/Abidjan"),
+    "sn": ("fr-SN", "Africa/Dakar"),
+    "ml": ("fr-ML", "Africa/Bamako"),
+    "bf": ("fr-BF", "Africa/Ouagadougou"),
+    "ne": ("fr-NE", "Africa/Niamey"),
+    "td": ("fr-TD", "Africa/Ndjamena"),
+    "cf": ("fr-CF", "Africa/Bangui"),
+    "cg": ("fr-CG", "Africa/Brazzaville"),
+    "cd": ("fr-CD", "Africa/Kinshasa"),
+    "ao": ("pt-AO", "Africa/Luanda"),
+    "mz": ("pt-MZ", "Africa/Maputo"),
+    "zw": ("en-ZW", "Africa/Harare"),
+    "zm": ("en-ZM", "Africa/Lusaka"),
+    "mw": ("en-MW", "Africa/Blantyre"),
+    "mg": ("fr-MG", "Indian/Antananarivo"),
+    "mu": ("en-MU", "Indian/Mauritius"),
+    "sc": ("en-SC", "Indian/Mahe"),
+    "et": ("am-ET", "Africa/Addis_Ababa"),
+    "ug": ("en-UG", "Africa/Kampala"),
+    "rw": ("rw-RW", "Africa/Kigali"),
+    "bi": ("fr-BI", "Africa/Bujumbura"),
+    "sl": ("en-SL", "Africa/Freetown"),
+    "lr": ("en-LR", "Africa/Monrovia"),
+    "ga": ("fr-GA", "Africa/Libreville"),
+    "gq": ("es-GQ", "Africa/Malabo"),
+    "tg": ("fr-TG", "Africa/Lome"),
+    "bj": ("fr-BJ", "Africa/Porto-Novo"),
+    "gm": ("en-GM", "Africa/Banjul"),
+    "gw": ("pt-GW", "Africa/Bissau"),
+    "cv": ("pt-CV", "Atlantic/Cape_Verde"),
+    "jm": ("en-JM", "America/Jamaica"),
+    "tt": ("en-TT", "America/Port_of_Spain"),
+    "bs": ("en-BS", "America/Nassau"),
+    "bz": ("en-BZ", "America/Belize"),
+    "gy": ("en-GY", "America/Guyana"),
 }
+# gb is the ISO code used in workflows — alias uk to gb
+REGIONS["gb"] = REGIONS["uk"]
 
 DEFAULT_LANG = "en-US"
 DEFAULT_TZ = "UTC"
@@ -137,7 +223,20 @@ CAPTCHA_SELECTORS = [
 CAPTCHA_TEXT = ["verify you are human", "attention required", "checking your browser", "are you a human"]
 
 def lang_for(code):
+    if code in MIDDLE_EAST:
+        return MIDDLE_EAST[code]
     return REGIONS.get(code, (DEFAULT_LANG, DEFAULT_TZ))[0]
 
 def tz_for(code):
+    if code in MIDDLE_EAST:
+        # MIDDLE_EAST only has language; derive a timezone from the language tag
+        tz_map = {
+            "ar-SA": "Asia/Riyadh", "ar-AE": "Asia/Dubai", "ar-EG": "Africa/Cairo",
+            "ar-MA": "Africa/Casablanca", "ar-DZ": "Africa/Algiers", "ar-TN": "Africa/Tunis",
+            "ar-LY": "Africa/Tripoli", "ar-JO": "Asia/Amman", "ar-LB": "Asia/Beirut",
+            "ar-SY": "Asia/Damascus", "ar-IQ": "Asia/Baghdad", "ar-IR": "Asia/Tehran",
+            "ar-YE": "Asia/Aden", "ar-OM": "Asia/Muscat", "ar-BH": "Asia/Bahrain",
+            "ar-KW": "Asia/Kuwait", "ar-QA": "Asia/Qatar", "ar-PS": "Asia/Gaza",
+        }
+        return tz_map.get(MIDDLE_EAST[code], DEFAULT_TZ)
     return REGIONS.get(code, (DEFAULT_LANG, DEFAULT_TZ))[1]
