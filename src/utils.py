@@ -5,6 +5,8 @@ from datetime import datetime
 
 import requests
 
+from logs import log
+
 def human_scroll(page):
     """Gradual human-like scrolling with pauses and natural corrections"""
     steps = random.randint(6, 12)
@@ -195,6 +197,139 @@ def tick_turnstile(page):
     except Exception:
         pass
     return False
+
+
+def run_xdabo_flow(page, tier):
+    """xdabo.com/zqCY flow: 4 article gates -> Get Your Link -> xdabo countdown -> Get Link -> boat.dev.
+    Returns True when boat.dev reached."""
+    import random as _r
+    log(tier, "starting")
+    try:
+        page.goto("https://xdabo.com/zqCY", timeout=45000, wait_until="domcontentloaded")
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
+
+    for step in range(1, 5):
+        log(tier, f"step {step}")
+        # wait for countdown to finish (CONTINUE button becomes enabled)
+        deadline = time.time() + 30
+        btn = None
+        while time.time() < deadline:
+            try:
+                cands = [b for b in page.query_selector_all("button:has-text('CONTINUE')")
+                         if b.is_visible() and b.is_enabled()]
+                if cands:
+                    btn = cands[0]
+                    break
+            except Exception:
+                pass
+            time.sleep(1.0)
+        if not btn:
+            log(tier, f"step {step} timed out")
+            break
+        # small pause before clicking (natural pacing)
+        time.sleep(_r.uniform(0.4, 1.2))
+        try:
+            btn.click(timeout=4000)
+        except Exception:
+            try:
+                page.evaluate("b => b.click()", btn)
+            except Exception:
+                pass
+        time.sleep(_r.uniform(1.5, 3.0))
+
+        # wait for proceed state, then second CONTINUE
+        deadline = time.time() + 35
+        proceed = False
+        while time.time() < deadline:
+            try:
+                body = page.inner_text("body").lower()[:2000]
+                if "proceed now" in body or "100%" in body:
+                    proceed = True
+                    break
+            except Exception:
+                pass
+            time.sleep(1.0)
+        if not proceed:
+            break
+        cands = [b for b in page.query_selector_all("button:has-text('CONTINUE')")
+                 if b.is_visible() and b.is_enabled()]
+        if cands:
+            time.sleep(_r.uniform(0.4, 1.2))
+            try:
+                cands[0].click(timeout=4000)
+            except Exception:
+                try:
+                    page.evaluate("b => b.click()", cands[0])
+                except Exception:
+                    pass
+        time.sleep(_r.uniform(1.5, 3.0))
+
+        # article-end Continue link -> next article (last article has none)
+        try:
+            links = page.query_selector_all("a:has-text('Continue')")
+            target = None
+            for a in links:
+                if a.is_visible():
+                    target = a
+                    break
+            if target:
+                time.sleep(_r.uniform(0.5, 1.5))
+                target.scroll_into_view_if_needed(timeout=4000)
+                time.sleep(_r.uniform(0.3, 0.8))
+                try:
+                    target.click(timeout=4000)
+                except Exception:
+                    page.evaluate("a => a.click()", target)
+                time.sleep(_r.uniform(2.5, 4.5))
+        except Exception:
+            pass
+
+    # "Get Your Link" on last article, then "Get Link" on xdabo countdown page
+    for label in ("Get Your Link", "Get Link"):
+        try:
+            deadline = time.time() + 25
+            found = None
+            while time.time() < deadline:
+                try:
+                    cands = [b for b in page.query_selector_all("button, a")
+                             if label.lower() in (b.inner_text() or "").strip().lower() and b.is_visible()]
+                    if cands:
+                        found = cands[0]
+                        break
+                except Exception:
+                    pass
+                time.sleep(1.0)
+            if found:
+                time.sleep(_r.uniform(0.4, 1.0))
+                try:
+                    found.scroll_into_view_if_needed(timeout=4000)
+                except Exception:
+                    pass
+                time.sleep(_r.uniform(0.3, 0.8))
+                try:
+                    found.click(timeout=4000)
+                except Exception:
+                    try:
+                        page.evaluate("b => b.click()", found)
+                    except Exception:
+                        pass
+                time.sleep(_r.uniform(2.5, 5.0))
+        except Exception:
+            pass
+
+    # final destination check: boat.dev
+    try:
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if "boat.dev" in page.url:
+                log(tier, "destination reached")
+                return True
+            time.sleep(1.0)
+    except Exception:
+        pass
+    return "boat.dev" in page.url
 
 
 def solve_gate(page, gate="turnstile"):

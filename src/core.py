@@ -5,11 +5,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from data import ADSTERRA, BLUESKY, REGIONS
+from data import ADSTERRA, BLUESKY, XDABO, REGIONS
 from logs import log, human_sleep
 from ports import unique_port, repo_hash_offset, STICKY_HOST, STICKY_PORTS
 from profile import pick_device, pick_country, build_profile
-from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate
+from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate, run_xdabo_flow
 from capture import save_env, save_port
 
 TIER = os.environ.get("COMPUTE_TIER", "2")
@@ -57,6 +57,8 @@ MEDIA.mkdir(exist_ok=True)
 
 
 def pick_link(source, pool):
+    if source == "xdabo":
+        return random.choice(XDABO)
     if pool and source != "bluesky":
         if LINK_MODE == "round":
             return pool[(JOB_INDEX - 1) % len(pool)]
@@ -126,6 +128,14 @@ def run_job(job_id, tier, country, device, click_target):
                     log(tier, "post opened")
                 else:
                     log(tier, "post empty")
+            elif SOURCE_MIX == "xdabo":
+                log(tier, "link opening")
+                xdabo_ok = run_xdabo_flow(page, tier)
+                if xdabo_ok:
+                    log(tier, "check cleared")
+                    gate_done = True
+                else:
+                    log(tier, "check pending")
             else:
                 page.goto(link, timeout=30000, wait_until="domcontentloaded")
                 try:
@@ -173,11 +183,6 @@ def run_job(job_id, tier, country, device, click_target):
                                 log(tier, "interaction recorded")
                         except Exception:
                             pass
-
-                    try:
-                        human_scroll(page)
-                    except Exception:
-                        pass
 
                 try:
                     page.screenshot(path=str(FRAMES / "final.png"), timeout=5000)

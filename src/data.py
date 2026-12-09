@@ -100,6 +100,9 @@ BLUESKY = [
     "https://bsky.app/profile/techthings.bsky.social/post/3n3wlmucr3224",
     "https://bsky.app/profile/techthings.bsky.social/post/3n3wlbzsyi224",
 ]
+XDABO = [
+    "https://xdabo.com/zqCY",
+]
 
 # Middle East countries -> Arabic language (mandatory)
 MIDDLE_EAST = {
