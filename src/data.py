@@ -250,6 +250,9 @@ BLUESKY = [
 XDABO = [
     "https://xdabo.com/zqCY",
 ]
+SHRINEARN = [
+    "https://srnky.com/Bgb06RY",
+]
 
 # Middle East countries -> Arabic language (mandatory)
 MIDDLE_EAST = {

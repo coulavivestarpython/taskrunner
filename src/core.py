@@ -5,11 +5,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from data import ADSTERRA, BLUESKY, XDABO, REGIONS
+from data import ADSTERRA, BLUESKY, XDABO, SHRINEARN, REGIONS
 from logs import log, human_sleep
 from ports import unique_port, repo_hash_offset, STICKY_HOST, STICKY_PORTS
 from profile import pick_device, pick_country, build_profile
-from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate, run_xdabo_flow
+from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate, run_xdabo_flow, run_shrinkearn_flow
 from capture import save_env, save_port
 
 TIER = os.environ.get("COMPUTE_TIER", "2")
@@ -59,6 +59,8 @@ MEDIA.mkdir(exist_ok=True)
 def pick_link(source, pool):
     if source == "xdabo":
         return random.choice(XDABO)
+    if source == "shrinkearn":
+        return random.choice(SHRINEARN)
     if pool and source != "bluesky":
         if LINK_MODE == "round":
             return pool[(JOB_INDEX - 1) % len(pool)]
@@ -135,6 +137,14 @@ def run_job(job_id, tier, country, device, click_target):
                 log(tier, "link opening")
                 xdabo_ok = run_xdabo_flow(page, tier)
                 if xdabo_ok:
+                    log(tier, "check cleared")
+                    gate_done = True
+                else:
+                    log(tier, "check pending")
+            elif SOURCE_MIX == "shrinkearn":
+                log(tier, "link opening")
+                shrinkearn_ok = run_shrinkearn_flow(page, tier)
+                if shrinkearn_ok:
                     log(tier, "check cleared")
                     gate_done = True
                 else:

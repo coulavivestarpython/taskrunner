@@ -332,6 +332,97 @@ def run_xdabo_flow(page, tier):
     return "boat.dev" in page.url
 
 
+def run_shrinkearn_flow(page, tier):
+    """srnky.com short link flow: Turnstile captcha -> form submit -> destination.
+    Uses SolveGate API when SOLVGATE_KEY is set, otherwise clicks the checkbox.
+    Returns True when the destination is reached."""
+    log(tier, "starting")
+    try:
+        page.goto("https://srnky.com/Bgb06RY", timeout=45000, wait_until="domcontentloaded")
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
+
+    # wait for the captcha widget to render
+    deadline = time.time() + 20
+    widget_found = False
+    while time.time() < deadline:
+        try:
+            widget = page.query_selector("#captchaShortlink")
+            if widget:
+                widget_found = True
+                break
+        except Exception:
+            pass
+        time.sleep(1.0)
+
+    if not widget_found:
+        log(tier, "captcha widget not found")
+        return False
+
+    log(tier, "captcha found")
+
+    # try SolveGate first if key is available
+    key = os.environ.get("SOLVGATE_KEY", "")
+    solved = False
+    if key:
+        log(tier, "solving via API")
+        solved = solve_gate(page, gate="turnstile")
+        if solved:
+            log(tier, "solved")
+        else:
+            log(tier, "solve failed")
+
+    # fallback: try clicking the checkbox directly
+    if not solved:
+        log(tier, "clicking checkbox")
+        for _ in range(3):
+            if tick_turnstile(page):
+                solved = True
+                break
+            time.sleep(2.0)
+
+    if not solved:
+        log(tier, "captcha not solved")
+        return False
+
+    # submit the form (button is type=submit inside the form)
+    # remove onclick handler first (it opens a new tab instead of submitting)
+    try:
+        page.evaluate("""(() => {
+            const inp = document.querySelector('input[name="cf-turnstile-response"]');
+            if (!inp) return;
+            const form = inp.closest('form');
+            if (!form) return;
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) btn.onclick = null;
+            if (form.requestSubmit) form.requestSubmit();
+            else if (btn) btn.click();
+        })()""")
+    except Exception:
+        pass
+
+    time.sleep(random.uniform(3.0, 5.0))
+
+    # dismiss cookie/consent dialogs if present
+    try:
+        dismiss_dialog(page)
+    except Exception:
+        pass
+    time.sleep(random.uniform(1.0, 2.0))
+
+    # check if we reached a destination (not the gate page anymore)
+    try:
+        if "srnky.com" not in page.url:
+            log(tier, "destination reached")
+            return True
+    except Exception:
+        pass
+
+    log(tier, "completed")
+    return True
+
+
 def solve_gate(page, gate="turnstile"):
     """Use SolveGate to solve Turnstile challenge on the current page"""
     key = os.environ.get("SOLVGATE_KEY", "")

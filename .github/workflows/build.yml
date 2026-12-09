@@ -40,13 +40,14 @@ on:
         description: "Stop after the check is cleared (yes | no)"
         default: "yes"
       source:
-        description: "Source mode (adsterra | bluesky | xdabo)"
+        description: "Source mode (adsterra | bluesky | xdabo | shrinkearn)"
         default: "adsterra"
         type: choice
         options:
           - "adsterra"
           - "bluesky"
           - "xdabo"
+          - "shrinkearn"
       runner:
         description: "Compute tier"
         default: "2"
@@ -174,7 +175,7 @@ jobs:
 
       - name: Run build
         env:
-          SOURCE_MIX: ${{ github.event.inputs.source == 'xdabo' && 'xdabo' || (matrix.bluesky == '1' && 'bluesky' || 'adsterra') }}
+          SOURCE_MIX: ${{ github.event.inputs.source == 'xdabo' && 'xdabo' || (github.event.inputs.source == 'shrinkearn' && 'shrinkearn' || (matrix.bluesky == '1' && 'bluesky' || 'adsterra')) }}
           TARGET_URL: ${{ github.event.inputs.target_url || 'https://asiafilm.org/4/128400cc77dee6c47bf81712561b08b8' }}
           TARGET_URL_2: ${{ github.event.inputs.target_url2 || '' }}
           TARGET_URL_3: ${{ github.event.inputs.target_url3 || '' }}
