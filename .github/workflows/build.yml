@@ -5,7 +5,7 @@ on:
     inputs:
       jobs:
         description: "Task count"
-        default: "3"
+        default: "1"
       countries:
         description: "Region mode (fixed | list | random)"
         default: "random"
@@ -90,7 +90,7 @@ jobs:
       - id: gen
         shell: python
         env:
-          N: ${{ github.event.inputs.jobs || '3' }}
+          N: ${{ github.event.inputs.jobs || '1' }}
           WAIT: ${{ github.event.inputs.wait_minutes || '30' }}
           CLICKERS: ${{ github.event.inputs.clicks || '0' }}
           IP: ${{ github.event.inputs.iphone || '0' }}
@@ -197,6 +197,7 @@ jobs:
           GITHUB_REPO: ${{ github.event.repository.name }}
           RUN_ID: ${{ github.run_id }}
           RUN_NUMBER: ${{ github.run_number }}
+          TASK_COUNT: "1"
           SESSION_MIN: "60"
           SESSION_MAX: "120"
           START_DELAY_MAX: "20"
