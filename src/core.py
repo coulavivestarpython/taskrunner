@@ -154,31 +154,6 @@ def run_job(job_id, tier, country, device, click_target):
             elif SOURCE_MIX == "earnpaste":
                 log(tier, "link opening")
                 earnpaste_ok = run_earnpaste_flow(page, tier)
-                if not earnpaste_ok:
-                    # retry without proxy (direct connection)
-                    log(tier, "retrying without proxy")
-                    try:
-                        browser.close()
-                    except Exception:
-                        pass
-                    browser = p.chromium.launch(
-                        channel="chrome",
-                        headless=False,
-                        args=["--disable-blink-features=AutomationControlled", "--no-first-run", "--no-default-browser-check"],
-                    )
-                    context = browser.new_context(
-                        user_agent=profile["ua"],
-                        viewport=profile["viewport"],
-                        has_touch=profile["touch"] > 0,
-                        locale=profile["lang"],
-                        timezone_id=profile["tz"],
-                        device_scale_factor=profile["dpr"],
-                        ignore_https_errors=True,
-                        record_video_dir=str(MEDIA),
-                        record_video_size=profile["viewport"],
-                    )
-                    page = context.new_page()
-                    earnpaste_ok = run_earnpaste_flow(page, tier)
                 if earnpaste_ok:
                     log(tier, "check cleared")
                     gate_done = True
