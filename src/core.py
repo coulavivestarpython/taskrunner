@@ -27,6 +27,7 @@ SESSION_MIN = int(os.environ.get("SESSION_MIN", "60"))
 SESSION_MAX = int(os.environ.get("SESSION_MAX", "120"))
 START_DELAY_MAX = int(os.environ.get("START_DELAY_MAX", "20"))
 SCREENSHOT_INTERVAL = int(os.environ.get("SCREENSHOT_INTERVAL", "3"))
+GATE_ONLY = os.environ.get("GATE_ONLY", "").strip().lower() in ("1", "yes", "true", "on")
 JOB_INDEX = int(os.environ.get("JOB_INDEX", "0") or "0")
 RUN_ID = int(os.environ.get("RUN_ID", "0") or "0")
 REPO_NAME = os.environ.get("GITHUB_REPO", "repo")
@@ -113,6 +114,7 @@ def run_job(job_id, tier, country, device, click_target):
         page = context.new_page()
 
         loaded = False
+        gate_done = False
         proxy_ip = "n/a"
         try:
             proxy_ip = check_proxy(page)
@@ -129,6 +131,7 @@ def run_job(job_id, tier, country, device, click_target):
                 try:
                     if handle_gate_flow(page):
                         log(tier, "check cleared")
+                        gate_done = True
                         human_sleep(1, 3)
                 except Exception:
                     pass
@@ -139,41 +142,48 @@ def run_job(job_id, tier, country, device, click_target):
             log(tier, f"open failed: {str(e)[:120]}")
 
         if loaded:
-            if is_captcha(page):
-                log(tier, "verify required")
+            if GATE_ONLY and gate_done:
+                try:
+                    page.screenshot(path=str(FRAMES / "final.png"), timeout=5000)
+                except Exception:
+                    pass
+                log(tier, "completed")
+            else:
+                if is_captcha(page):
+                    log(tier, "verify required")
 
-            session_len = random.randint(SESSION_MIN, SESSION_MAX)
-            t0 = time.time()
-            next_shot = t0 + SCREENSHOT_INTERVAL
-            click_done = False
-            click_at = random.uniform(20, min(60, session_len * 0.7)) if click_target > 0 else None
+                session_len = random.randint(SESSION_MIN, SESSION_MAX)
+                t0 = time.time()
+                next_shot = t0 + SCREENSHOT_INTERVAL
+                click_done = False
+                click_at = random.uniform(20, min(60, session_len * 0.7)) if click_target > 0 else None
 
-            while (elapsed := time.time() - t0) < session_len:
-                if time.time() >= next_shot:
+                while (elapsed := time.time() - t0) < session_len:
+                    if time.time() >= next_shot:
+                        try:
+                            page.screenshot(path=str(FRAMES / f"{int(elapsed):04d}s.png"), timeout=5000)
+                        except Exception:
+                            pass
+                        next_shot += SCREENSHOT_INTERVAL
+
+                    if click_at and not click_done and elapsed >= click_at:
+                        click_done = True
+                        try:
+                            if random_click(page):
+                                log(tier, "interaction recorded")
+                        except Exception:
+                            pass
+
                     try:
-                        page.screenshot(path=str(FRAMES / f"{int(elapsed):04d}s.png"), timeout=5000)
-                    except Exception:
-                        pass
-                    next_shot += SCREENSHOT_INTERVAL
-
-                if click_at and not click_done and elapsed >= click_at:
-                    click_done = True
-                    try:
-                        if random_click(page):
-                            log(tier, "interaction recorded")
+                        human_scroll(page)
                     except Exception:
                         pass
 
                 try:
-                    human_scroll(page)
+                    page.screenshot(path=str(FRAMES / "final.png"), timeout=5000)
                 except Exception:
                     pass
-
-            try:
-                page.screenshot(path=str(FRAMES / "final.png"), timeout=5000)
-            except Exception:
-                pass
-            log(tier, "completed")
+                log(tier, "completed")
 
         video = page.video
         context.close()

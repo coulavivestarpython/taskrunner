@@ -36,6 +36,9 @@ on:
       wait_minutes:
         description: "Session duration minutes (0 = skip)"
         default: "30"
+      gate_only:
+        description: "Stop after the check is cleared (yes | no)"
+        default: "yes"
       runner:
         description: "Compute tier"
         default: "2"
@@ -182,6 +185,7 @@ jobs:
           COUNTRIES: ${{ github.event.inputs.countries_list || 'us,gb,de' }}
           LINK_MODE: ${{ github.event.inputs.link_mode || 'random' }}
           SOLVGATE_KEY: ${{ secrets.SOLVGATE_KEY }}
+          GATE_ONLY: ${{ github.event.inputs.gate_only || 'yes' }}
           BROWSERS: "chrome,edge,firefox,opera"
           DEVICE: ${{ matrix.device }}
           JOB_IPHONE: ${{ github.event.inputs.iphone || '' }}
@@ -247,7 +251,7 @@ jobs:
               pass
 
       - name: Timer
-        if: always()
+        if: ${{ github.event.inputs.gate_only != 'yes' }}
         shell: pwsh
         run: |
           $mins = 30
