@@ -183,6 +183,7 @@ jobs:
           JOB_ANDROID: ${{ github.event.inputs.android || '' }}
           JOB_DESKTOP: ${{ github.event.inputs.desktop || '' }}
           IS_CLICKER: ${{ matrix.clicker }}
+          JOB_INDEX: ${{ matrix.id }}
           JOB_ID: build-${{ matrix.id }}
           SESSION_MIN: "60"
           SESSION_MAX: "120"

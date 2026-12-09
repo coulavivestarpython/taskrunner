@@ -38,6 +38,10 @@ def proxy_url(port, username, key, country=None, refresh=None):
         user += f";refreshMinutes={refresh}"
     return f"http://{user}:{key}@{STICKY_HOST}:{port}"
 
+def unique_port(base_offset, index):
+    """Deterministic port unique per job index (parallel runners never collide)"""
+    return STICKY_PORTS[(base_offset + index) % len(STICKY_PORTS)]
+
 def random_port():
     """Pick a random port from the random pool"""
     return random.choice(RANDOM_PORTS)
