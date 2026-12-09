@@ -206,6 +206,7 @@ def run_job(job_id, tier, country, device, click_target):
 
 def main():
     log(TIER, "session initialized")
+    log(TIER, f"country mode: {REGION_MODE}, list: {COUNTRY_LIST}, fixed: {COUNTRY_FIXED}")
 
     for i in range(TASK_COUNT):
         if REGION_MODE == "fixed":
@@ -214,6 +215,7 @@ def main():
             country = random.choice(COUNTRY_LIST)
         else:
             country = pick_country(REGION_MODE, list(REGIONS.keys()))
+        log(TIER, f"job-{i + 1} country: {country}")
         device = pick_device(DEVICE_MODE)
         run_job(f"job-{i + 1}", TIER, country, device, CLICK_TARGET)
         human_sleep(2, 8)
