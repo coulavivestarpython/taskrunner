@@ -1105,7 +1105,7 @@ def run_youtube_comment_flow(page, tier):
     Returns True when the extracted link is opened successfully."""
     log(tier, "starting")
     try:
-        page.goto("https://www.youtube.com/watch?v=ufbXnJQKMes", timeout=45000, wait_until="domcontentloaded")
+        page.goto("https://www.youtube.com/watch?v=ufbXnJQKMes", timeout=60000, wait_until="commit")
     except Exception as e:
         log(tier, f"open failed: {str(e)[:100]}")
         return False
