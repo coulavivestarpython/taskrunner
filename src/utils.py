@@ -1142,8 +1142,8 @@ def run_youtube_comment_flow(page, tier):
                 for (const a of links) {
                     const href = a.href || '';
                     const text = (a.textContent || '').trim();
-                    // Skip sign-in, privacy, YouTube-internal links
-                    if (href.includes('accounts.google') || href.includes('policies.google') || href.includes('/channel/') || href.includes('/@')) continue;
+                    // Skip sign-in, privacy, YouTube-internal, support/help links
+                    if (href.includes('accounts.google') || href.includes('policies.google') || href.includes('/channel/') || href.includes('/@') || href.includes('support.google') || href.includes('google.com/youtube')) continue;
                     // Look for actual content links (cutw.in, masrawytrend, or any external domain)
                     if (href.match(/https?:\\/\\/(?!www\\.youtube)/) && text && a.offsetParent !== null) {
                         return href;
