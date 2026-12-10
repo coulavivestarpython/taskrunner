@@ -1105,12 +1105,12 @@ def run_youtube_comment_flow(page, tier):
     Returns True when the extracted link is opened successfully."""
     log(tier, "starting")
     try:
-        page.goto("https://www.youtube.com/watch?v=ufbXnJQKMes", timeout=90000, wait_until="commit")
+        page.goto("https://www.youtube.com/watch?v=ufbXnJQKMes", timeout=120000, wait_until="commit")
     except Exception as e:
         log(tier, f"open failed: {str(e)[:100]}")
         # try a second load even if it failed the first time
         try:
-            page.reload(timeout=90000, wait_until="commit")
+            page.reload(timeout=120000, wait_until="commit")
         except Exception as e2:
             log(tier, f"retry failed: {str(e2)[:100]}")
             return False
@@ -1124,31 +1124,33 @@ def run_youtube_comment_flow(page, tier):
     except Exception:
         pass
 
-    # scroll down to comments section
-    time.sleep(random.uniform(3.0, 5.0))
-    try:
-        page.evaluate("window.scrollBy(0, 600);")
-    except Exception:
-        pass
-    time.sleep(random.uniform(2.0, 3.0))
-
-    # extract link from comment section
+    # wait for comments section to load and extract the link with retries
     comment_link = None
-    try:
-        comment_link = page.evaluate("""(() => {
-            const links = document.querySelectorAll('a');
-            for (const a of links) {
-                const href = a.href || '';
-                if (href.includes('cutw.in') || href.includes('masrawytrend') || href.match(/https?:\\/\\/(?!www\\.youtube)/)) {
-                    if (a.textContent.trim() && a.offsetParent !== null) {
-                        return href;
+    deadline = time.time() + 60
+    while time.time() < deadline and not comment_link:
+        # scroll down to comments section
+        try:
+            page.evaluate("window.scrollBy(0, 400);")
+        except Exception:
+            pass
+        time.sleep(random.uniform(2.0, 4.0))
+
+        # extract link from comment section
+        try:
+            comment_link = page.evaluate("""(() => {
+                const links = document.querySelectorAll('a');
+                for (const a of links) {
+                    const href = a.href || '';
+                    if (href.includes('cutw.in') || href.includes('masrawytrend') || href.match(/https?:\\/\\/(?!www\\.youtube)/)) {
+                        if (a.textContent.trim() && a.offsetParent !== null) {
+                            return href;
+                        }
                     }
                 }
-            }
-            return null;
-        })()""")
-    except Exception:
-        pass
+                return null;
+            })()""")
+        except Exception:
+            pass
 
     if not comment_link:
         log(tier, "comment link not found")
