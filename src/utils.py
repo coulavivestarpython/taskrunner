@@ -1000,21 +1000,21 @@ def run_cutw_flow(page, tier):
 
     time.sleep(random.uniform(2.0, 4.0))
 
-    # wait for the GET LINK button to become enabled (countdown) and click it
-    # the button may be <a class="get-link disabled"> or <a class="btn disabled"> or similar
+    # click the GET LINK button (it may appear enabled even while a cosmetic countdown runs)
+    # try clicking by text; retry a few times in case the first click doesn't navigate
     deadline = time.time() + 90
     get_link_clicked = False
     while time.time() < deadline:
         try:
+            # already at target? done
+            if "cubepath.com" in page.url:
+                get_link_clicked = True
+                break
             clicked = page.evaluate("""(() => {
-                // try multiple selectors for the get-link button
-                const candidates = document.querySelectorAll('a.get-link, .btn, a[class*="get-link"], button[class*="get-link"]');
-                for (const el of candidates) {
-                    // skip if still disabled
-                    if (el.classList.contains('disabled') || el.disabled) continue;
-                    // check text
-                    const t = el.textContent.trim().toLowerCase();
-                    if (t.includes('get link') || t.includes('continue') || t.includes('download')) {
+                const els = document.querySelectorAll('a, button, [role="button"]');
+                for (const el of els) {
+                    const t = (el.textContent || '').trim().toUpperCase();
+                    if ((t === 'GET LINK' || t === 'GET LINK!' || t === 'DOWNLOAD') && el.offsetParent !== null) {
                         el.click();
                         return 'clicked';
                     }
@@ -1022,8 +1022,10 @@ def run_cutw_flow(page, tier):
                 return null;
             })()""")
             if clicked == 'clicked':
-                get_link_clicked = True
-                break
+                time.sleep(3.0)
+                if "cubepath.com" in page.url:
+                    get_link_clicked = True
+                    break
         except Exception:
             pass
         time.sleep(2.0)
