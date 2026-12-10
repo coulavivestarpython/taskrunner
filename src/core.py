@@ -5,11 +5,11 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from data import ADSTERRA, BLUESKY, XDABO, SHRINEARN, EARNPASTE, REGIONS
+from data import ADSTERRA, BLUESKY, XDABO, SHRINEARN, EARNPASTE, CUTW, REGIONS
 from logs import log, human_sleep
 from ports import unique_port, repo_hash_offset, STICKY_HOST, STICKY_PORTS
 from profile import pick_device, pick_country, build_profile
-from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate, run_xdabo_flow, run_shrinkearn_flow, run_earnpaste_flow
+from utils import human_scroll, random_click, is_captcha, dismiss_dialog, check_proxy, open_bluesky_post, handle_gate_flow, solve_gate, run_xdabo_flow, run_shrinkearn_flow, run_earnpaste_flow, run_cutw_flow
 from capture import save_env, save_port
 
 TIER = os.environ.get("COMPUTE_TIER", "2")
@@ -63,6 +63,8 @@ def pick_link(source, pool):
         return random.choice(SHRINEARN)
     if source == "earnpaste":
         return random.choice(EARNPASTE)
+    if source == "cutw":
+        return random.choice(CUTW)
     if pool and source != "bluesky":
         if LINK_MODE == "round":
             return pool[(JOB_INDEX - 1) % len(pool)]
@@ -155,6 +157,14 @@ def run_job(job_id, tier, country, device, click_target):
                 log(tier, "link opening")
                 earnpaste_ok = run_earnpaste_flow(page, tier)
                 if earnpaste_ok:
+                    log(tier, "check cleared")
+                    gate_done = True
+                else:
+                    log(tier, "check pending")
+            elif SOURCE_MIX == "cutw":
+                log(tier, "link opening")
+                cutw_ok = run_cutw_flow(page, tier)
+                if cutw_ok:
                     log(tier, "check cleared")
                     gate_done = True
                 else:

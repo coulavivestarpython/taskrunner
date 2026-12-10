@@ -256,6 +256,9 @@ SHRINEARN = [
 EARNPASTE = [
     "https://earnpaste.com/paste/mxggfgr",
 ]
+CUTW = [
+    "https://cutw.in/w4S7",
+]
 
 # Middle East countries -> Arabic language (mandatory)
 MIDDLE_EAST = {
