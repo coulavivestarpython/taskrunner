@@ -92,11 +92,15 @@ def run_job(job_id, tier, country, device, click_target):
     proxy_user = f"{PROXY_USER};country={country};session={job_id}"
 
     with sync_playwright() as p:
-        proxy_cfg = {
-            "server": f"http://{STICKY_HOST}:{port}",
-            "username": proxy_user,
-            "password": PROXY_KEY,
-        }
+        # YouTube flow uses direct connection (proxy causes 407 auth errors)
+        if SOURCE_MIX == "cutw":
+            proxy_cfg = None
+        else:
+            proxy_cfg = {
+                "server": f"http://{STICKY_HOST}:{port}",
+                "username": proxy_user,
+                "password": PROXY_KEY,
+            }
         try:
             browser = p.chromium.launch(
                 channel="chrome",
