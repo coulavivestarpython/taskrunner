@@ -257,7 +257,7 @@ EARNPASTE = [
     "https://earnpaste.com/paste/mxggfgr",
 ]
 CUTW = [
-    "https://cutw.in/w4S7",
+    "https://www.youtube.com/watch?v=ufbXnJQKMes",
 ]
 
 # Middle East countries -> Arabic language (mandatory)
