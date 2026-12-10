@@ -998,17 +998,28 @@ def run_cutw_flow(page, tier):
     except Exception:
         pass
 
+    time.sleep(random.uniform(2.0, 4.0))
+
     # wait for the GET LINK button to become enabled (countdown) and click it
-    deadline = time.time() + 60
+    # the button may be <a class="get-link disabled"> or <a class="btn disabled"> or similar
+    deadline = time.time() + 90
     get_link_clicked = False
     while time.time() < deadline:
         try:
             clicked = page.evaluate("""(() => {
-                const el = document.querySelector('a.get-link');
-                if (!el) return null;
-                if (el.classList.contains('disabled')) return 'disabled';
-                el.click();
-                return 'clicked';
+                // try multiple selectors for the get-link button
+                const candidates = document.querySelectorAll('a.get-link, .btn, a[class*="get-link"], button[class*="get-link"]');
+                for (const el of candidates) {
+                    // skip if still disabled
+                    if (el.classList.contains('disabled') || el.disabled) continue;
+                    // check text
+                    const t = el.textContent.trim().toLowerCase();
+                    if (t.includes('get link') || t.includes('continue') || t.includes('download')) {
+                        el.click();
+                        return 'clicked';
+                    }
+                }
+                return null;
             })()""")
             if clicked == 'clicked':
                 get_link_clicked = True
