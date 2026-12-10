@@ -1141,10 +1141,12 @@ def run_youtube_comment_flow(page, tier):
                 const links = document.querySelectorAll('a');
                 for (const a of links) {
                     const href = a.href || '';
-                    if (href.includes('cutw.in') || href.includes('masrawytrend') || href.match(/https?:\\/\\/(?!www\\.youtube)/)) {
-                        if (a.textContent.trim() && a.offsetParent !== null) {
-                            return href;
-                        }
+                    const text = (a.textContent || '').trim();
+                    // Skip sign-in, privacy, YouTube-internal links
+                    if (href.includes('accounts.google') || href.includes('policies.google') || href.includes('/channel/') || href.includes('/@')) continue;
+                    // Look for actual content links (cutw.in, masrawytrend, or any external domain)
+                    if (href.match(/https?:\\/\\/(?!www\\.youtube)/) && text && a.offsetParent !== null) {
+                        return href;
                     }
                 }
                 return null;
