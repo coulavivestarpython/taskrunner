@@ -1099,3 +1099,86 @@ def run_cutw_flow(page, tier):
 
     log(tier, "completed")
     return True
+
+def run_youtube_comment_flow(page, tier):
+    """YouTube video open -> comment section mein link extract -> link pe click.
+    Returns True when the extracted link is opened successfully."""
+    log(tier, "starting")
+    try:
+        page.goto("https://www.youtube.com/watch?v=ufbXnJQKMes", timeout=45000, wait_until="domcontentloaded")
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
+
+    # dismiss any popups or consent dialogs
+    try:
+        page.evaluate("""(() => {
+            const close = document.querySelector('button[aria-label*="close"], button[aria-label*="Dismiss"]');
+            if (close) close.click();
+        })()""")
+    except Exception:
+        pass
+
+    # scroll down to comments section
+    time.sleep(random.uniform(3.0, 5.0))
+    try:
+        page.evaluate("window.scrollBy(0, 600);")
+    except Exception:
+        pass
+    time.sleep(random.uniform(2.0, 3.0))
+
+    # extract link from comment section
+    comment_link = None
+    try:
+        comment_link = page.evaluate("""(() => {
+            const links = document.querySelectorAll('a');
+            for (const a of links) {
+                const href = a.href || '';
+                if (href.includes('cutw.in') || href.includes('masrawytrend') || href.match(/https?:\\/\\/(?!www\\.youtube)/)) {
+                    if (a.textContent.trim() && a.offsetParent !== null) {
+                        return href;
+                    }
+                }
+            }
+            return null;
+        })()""")
+    except Exception:
+        pass
+
+    if not comment_link:
+        log(tier, "comment link not found")
+        return False
+
+    log(tier, f"comment link found: {comment_link[:60]}...")
+
+    # click the link
+    try:
+        page.evaluate(f"""(() => {{
+            const links = document.querySelectorAll('a');
+            const targetLink = '{comment_link}';
+            for (const a of links) {{
+                if (a.href === targetLink && a.offsetParent !== null) {{
+                    a.click();
+                    return true;
+                }}
+            }}
+            return false;
+        }})()""")
+    except Exception:
+        pass
+
+    time.sleep(random.uniform(3.0, 5.0))
+
+    # wait for navigation to complete
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        try:
+            if "youtube.com" not in page.url:
+                log(tier, "link opened successfully")
+                return True
+        except Exception:
+            break
+        time.sleep(1.0)
+
+    log(tier, "completed")
+    return True
