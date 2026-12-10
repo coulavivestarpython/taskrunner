@@ -1135,18 +1135,14 @@ def run_youtube_comment_flow(page, tier):
             pass
         time.sleep(random.uniform(2.0, 4.0))
 
-        # extract link from comment section
+        # extract link from comment section: find anchor whose visible text is an http(s) URL
         try:
             comment_link = page.evaluate("""(() => {
                 const links = document.querySelectorAll('a');
                 for (const a of links) {
-                    const href = a.href || '';
                     const text = (a.textContent || '').trim();
-                    // Skip sign-in, privacy, YouTube-internal, support/help links
-                    if (href.includes('accounts.google') || href.includes('policies.google') || href.includes('/channel/') || href.includes('/@') || href.includes('support.google') || href.includes('google.com/youtube')) continue;
-                    // Look for actual content links (cutw.in, masrawytrend, or any external domain)
-                    if (href.match(/https?:\\/\\/(?!www\\.youtube)/) && text && a.offsetParent !== null) {
-                        return href;
+                    if (text.startsWith('http') && a.offsetParent !== null) {
+                        return text;
                     }
                 }
                 return null;
@@ -1160,19 +1156,22 @@ def run_youtube_comment_flow(page, tier):
 
     log(tier, f"comment link found: {comment_link[:60]}...")
 
-    # click the link
+    # click the anchor whose visible text matches the link label
     try:
-        page.evaluate(f"""(() => {{
+        clicked = page.evaluate("""(() => {
             const links = document.querySelectorAll('a');
-            const targetLink = '{comment_link}';
-            for (const a of links) {{
-                if (a.href === targetLink && a.offsetParent !== null) {{
+            for (const a of links) {
+                const text = (a.textContent || '').trim();
+                if (text.startsWith('http') && a.offsetParent !== null) {
                     a.click();
                     return true;
-                }}
-            }}
+                }
+            }
             return false;
-        }})()""")
+        })()""")
+        if not clicked:
+            log(tier, "click failed")
+            return False
     except Exception:
         pass
 
