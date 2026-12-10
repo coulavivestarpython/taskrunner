@@ -848,18 +848,10 @@ def handle_gate_flow(page):
     return True
 
 
-def run_cutw_flow(page, tier):
-    """cutw.in short link flow: masrawytrend gate -> 2captcha Turnstile solve -> GET LINK -> my.cubepath.com.
-    The target is my.cubepath.com: once we land there, automation is complete.
-    If the site opens a new tab, close it and continue on the original page.
-    Returns True when my.cubepath.com is reached."""
-    log(tier, "starting")
-    try:
-        page.goto("https://cutw.in/w4S7", timeout=45000, wait_until="domcontentloaded")
-    except Exception as e:
-        log(tier, f"open failed: {str(e)[:100]}")
-        return False
-
+def _cutw_gate(page, tier):
+    """Shared gate logic once on cutw.in: masrawytrend redirect wait, cookie consent,
+    2captcha Turnstile solve, GET LINK click -> my.cubepath.com target reached.
+    Returns True when the flow completes (target reached or flow done)."""
     # keep automation on the original page: close any popup/new tab that opens
     context = page.context
     def _close_popup(popup):
@@ -1100,6 +1092,19 @@ def run_cutw_flow(page, tier):
     log(tier, "completed")
     return True
 
+def run_cutw_flow(page, tier):
+    """cutw.in short link flow: masrawytrend gate -> 2captcha Turnstile solve -> GET LINK -> my.cubepath.com.
+    The target is my.cubepath.com: once we land there, automation is complete.
+    If the site opens a new tab, close it and continue on the original page.
+    Returns True when my.cubepath.com is reached."""
+    log(tier, "starting")
+    try:
+        page.goto("https://cutw.in/w4S7", timeout=45000, wait_until="domcontentloaded")
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
+    return _cutw_gate(page, tier)
+
 def run_youtube_comment_flow(page, tier):
     """YouTube video open -> comment section mein link extract -> link pe click.
     Returns True when the extracted link is opened successfully."""
@@ -1188,7 +1193,8 @@ def run_youtube_comment_flow(page, tier):
             return False
         page.goto(redirect_href, timeout=60000, wait_until="domcontentloaded")
         log(tier, "link opened successfully")
-        return True
+        # continue into the cutw.in gate flow (masrawytrend turnstile -> GET LINK -> cubepath)
+        return _cutw_gate(page, tier)
     except Exception as e:
         log(tier, f"open failed: {str(e)[:100]}")
         return False
