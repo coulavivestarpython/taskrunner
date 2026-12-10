@@ -1115,14 +1115,29 @@ def run_youtube_comment_flow(page, tier):
             log(tier, f"retry failed: {str(e2)[:100]}")
             return False
 
-    # dismiss any popups or consent dialogs
-    try:
-        page.evaluate("""(() => {
-            const close = document.querySelector('button[aria-label*="close"], button[aria-label*="Dismiss"]');
-            if (close) close.click();
-        })()""")
-    except Exception:
-        pass
+    # dismiss any popups or consent dialogs (YouTube consent screen etc.)
+    for attempt in range(3):
+        try:
+            dismissed = page.evaluate("""(() => {
+                // YouTube consent dialog buttons
+                const buttons = document.querySelectorAll('button');
+                for (const b of buttons) {
+                    const t = (b.textContent || '').toLowerCase();
+                    if (t.includes('reject all') || t.includes('accept all')) {
+                        b.click();
+                        return true;
+                    }
+                }
+                // generic close/dismiss buttons
+                const close = document.querySelector('button[aria-label*="close"], button[aria-label*="Dismiss"], button[aria-label="Close"]');
+                if (close) { close.click(); return true; }
+                return false;
+            })()""")
+            if dismissed:
+                break
+        except Exception:
+            pass
+        time.sleep(1.5)
 
     # wait for comments section to load and extract the link with retries
     comment_link = None
@@ -1156,37 +1171,24 @@ def run_youtube_comment_flow(page, tier):
 
     log(tier, f"comment link found: {comment_link[:60]}...")
 
-    # click the anchor whose visible text matches the link label
+    # open the link in the SAME tab: use the anchor's redirect href (click would open a new tab)
     try:
-        clicked = page.evaluate("""(() => {
+        redirect_href = page.evaluate("""(() => {
             const links = document.querySelectorAll('a');
             for (const a of links) {
                 const text = (a.textContent || '').trim();
                 if (text.startsWith('http') && a.offsetParent !== null) {
-                    a.click();
-                    return true;
+                    return a.href;
                 }
             }
-            return false;
+            return null;
         })()""")
-        if not clicked:
-            log(tier, "click failed")
+        if not redirect_href:
+            log(tier, "redirect href not found")
             return False
-    except Exception:
-        pass
-
-    time.sleep(random.uniform(3.0, 5.0))
-
-    # wait for navigation to complete
-    deadline = time.time() + 15
-    while time.time() < deadline:
-        try:
-            if "youtube.com" not in page.url:
-                log(tier, "link opened successfully")
-                return True
-        except Exception:
-            break
-        time.sleep(1.0)
-
-    log(tier, "completed")
-    return True
+        page.goto(redirect_href, timeout=60000, wait_until="domcontentloaded")
+        log(tier, "link opened successfully")
+        return True
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
