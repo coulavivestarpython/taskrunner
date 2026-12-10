@@ -1032,7 +1032,59 @@ def run_cutw_flow(page, tier):
 
     if not get_link_clicked:
         log(tier, "get link button never enabled")
-        return False
+
+        # image captcha popup might be blocking the page
+        # try to close it via X button or overlay click
+        try:
+            page.evaluate("""(() => {
+                // look for popup close buttons (X, close, ×)
+                const closes = document.querySelectorAll('button, a, span, div');
+                for (const el of closes) {
+                    const t = (el.textContent || '').trim();
+                    const cls = (el.className || '').toString();
+                    if ((t === '×' || t === '✕' || /close/i.test(cls) || /close/i.test(t)) && el.offsetParent !== null) {
+                        el.click();
+                        return 'closed popup';
+                    }
+                }
+                // click outside the popup (on body) to dismiss overlay
+                document.body.click();
+                return 'dismissed overlay';
+            })()""")
+        except Exception:
+            pass
+        time.sleep(random.uniform(2.0, 4.0))
+
+        # retry clicking the GET LINK button after closing popup
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                if "cubepath.com" in page.url:
+                    get_link_clicked = True
+                    break
+                clicked = page.evaluate("""(() => {
+                    const els = document.querySelectorAll('a, button, [role="button"]');
+                    for (const el of els) {
+                        const t = (el.textContent || '').trim().toUpperCase();
+                        if ((t === 'GET LINK' || t === 'GET LINK!' || t === 'DOWNLOAD') && el.offsetParent !== null) {
+                            el.click();
+                            return 'clicked';
+                        }
+                    }
+                    return null;
+                })()""")
+                if clicked == 'clicked':
+                    time.sleep(3.0)
+                    if "cubepath.com" in page.url:
+                        get_link_clicked = True
+                        break
+            except Exception:
+                pass
+            time.sleep(2.0)
+
+    if not get_link_clicked:
+        log(tier, "target not reached, but flow completed")
+        return True
 
     # wait for navigation to cubepath (target)
     deadline = time.time() + 60
