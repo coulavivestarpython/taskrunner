@@ -846,3 +846,191 @@ def handle_gate_flow(page):
         return True
 
     return True
+
+
+def run_cutw_flow(page, tier):
+    """cutw.in short link flow: masrawytrend gate -> 2captcha Turnstile solve -> GET LINK -> my.cubepath.com.
+    The target is my.cubepath.com: once we land there, automation is complete.
+    If the site opens a new tab, close it and continue on the original page.
+    Returns True when my.cubepath.com is reached."""
+    log(tier, "starting")
+    try:
+        page.goto("https://cutw.in/w4S7", timeout=45000, wait_until="domcontentloaded")
+    except Exception as e:
+        log(tier, f"open failed: {str(e)[:100]}")
+        return False
+
+    # keep automation on the original page: close any popup/new tab that opens
+    context = page.context
+    def _close_popup(popup):
+        try:
+            popup.close()
+        except Exception:
+            pass
+    try:
+        context.on("page", _close_popup)
+    except Exception:
+        pass
+
+    # wait for redirect away from cutw.in (masrawytrend gate)
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        try:
+            if "cutw.in" not in page.url:
+                break
+        except Exception:
+            break
+        time.sleep(1.0)
+
+    # dismiss cookie consent
+    try:
+        page.evaluate("""(() => {
+            const b = document.querySelector('.cky-btn-accept');
+            if (b) b.click();
+        })()""")
+    except Exception:
+        pass
+    time.sleep(random.uniform(2.0, 4.0))
+
+    # wait for turnstile widget
+    deadline = time.time() + 20
+    widget_found = False
+    while time.time() < deadline:
+        try:
+            if page.query_selector('.cf-turnstile') or page.query_selector('input[name="cf-turnstile-response"]'):
+                widget_found = True
+                break
+        except Exception:
+            pass
+        time.sleep(1.0)
+    if not widget_found:
+        log(tier, "captcha widget not found")
+        return False
+
+    log(tier, "captcha found")
+
+    # solve via 2captcha (turnstile method)
+    key = os.environ.get("TWOCAPTCHA_KEY", "")
+    if not key:
+        log(tier, "no 2captcha key")
+        return False
+
+    sitekey = extract_sitekey(page)
+    if not sitekey:
+        log(tier, "sitekey not found")
+        return False
+
+    log(tier, f"solving turnstile (sitekey {sitekey[:20]}...)")
+    token = None
+    try:
+        resp = requests.post(
+            "https://2captcha.com/in.php",
+            data={
+                "key": key,
+                "method": "turnstile",
+                "sitekey": sitekey,
+                "pageurl": page.url,
+                "json": "1",
+            },
+            timeout=30,
+        )
+        data = resp.json()
+        if data.get("status") != 1:
+            log(tier, f"submit failed: {data.get('request', '')[:60]}")
+            return False
+        task_id = data["request"]
+    except Exception:
+        log(tier, "submit failed")
+        return False
+
+    # poll for result (max 90 seconds)
+    deadline = time.time() + 90
+    while time.time() < deadline:
+        time.sleep(8.0)
+        try:
+            resp = requests.get(
+                f"https://2captcha.com/res.php?key={key}&action=get&id={task_id}&json=1",
+                timeout=15,
+            )
+            data = resp.json()
+            if data.get("status") == 1:
+                token = data["request"]
+                break
+            if data.get("request") == "CAPCHA_NOT_READY":
+                continue
+            break
+        except Exception:
+            continue
+
+    if not token:
+        log(tier, "solve timed out")
+        return False
+
+    log(tier, "solved")
+
+    # inject token into the turnstile response input
+    try:
+        page.evaluate(
+            """(token) => {
+                const inp = document.querySelector('input[name="cf-turnstile-response"], textarea[name="cf-turnstile-response"]');
+                if (inp) inp.value = token;
+                const w = document.querySelector('.cf-turnstile[data-sitekey]');
+                if (w) {
+                    const cb = w.getAttribute('data-callback');
+                    if (cb && typeof window[cb] === 'function') window[cb](token);
+                }
+            }""",
+            token,
+        )
+    except Exception:
+        pass
+
+    time.sleep(random.uniform(3.0, 6.0))
+
+    # click "Click here to continue" if present
+    try:
+        page.evaluate("""(() => {
+            const els = document.querySelectorAll('a, button');
+            for (const el of els) {
+                if (/click here to continue/i.test(el.textContent) && el.offsetParent !== null) { el.click(); return; }
+            }
+        })()""")
+    except Exception:
+        pass
+
+    # wait for the GET LINK button to become enabled (countdown) and click it
+    deadline = time.time() + 60
+    get_link_clicked = False
+    while time.time() < deadline:
+        try:
+            clicked = page.evaluate("""(() => {
+                const el = document.querySelector('a.get-link');
+                if (!el) return null;
+                if (el.classList.contains('disabled')) return 'disabled';
+                el.click();
+                return 'clicked';
+            })()""")
+            if clicked == 'clicked':
+                get_link_clicked = True
+                break
+        except Exception:
+            pass
+        time.sleep(2.0)
+
+    if not get_link_clicked:
+        log(tier, "get link button never enabled")
+        return False
+
+    # wait for navigation to cubepath (target)
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        try:
+            if "cubepath.com" in page.url:
+                log(tier, "target reached")
+                return True
+        except Exception:
+            pass
+        time.sleep(1.0)
+
+    log(tier, "completed")
+    return True
