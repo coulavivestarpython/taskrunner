@@ -208,13 +208,13 @@ def tick_turnstile(page):
     return False
 
 
-def run_xdabo_flow(page, tier):
-    """xdabo.com/zqCY flow: 4 article gates -> Get Your Link -> xdabo countdown -> Get Link -> boat.dev.
+def run_xdabo_flow(page, tier, link=None):
+    """xdabo flow: article gates -> Get Your Link -> xdabo countdown -> Get Link -> boat.dev.
     Returns True when boat.dev reached."""
     import random as _r
     log(tier, "starting")
     try:
-        page.goto("https://xdabo.com/zqCY", timeout=45000, wait_until="domcontentloaded")
+        page.goto(link or "https://xdabo.com/zqCY", timeout=45000, wait_until="domcontentloaded")
     except Exception as e:
         log(tier, f"open failed: {str(e)[:100]}")
         return False

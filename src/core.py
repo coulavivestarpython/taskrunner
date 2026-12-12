@@ -143,7 +143,7 @@ def run_job(job_id, tier, country, device, click_target):
                     log(tier, "post empty")
             elif SOURCE_MIX == "xdabo":
                 log(tier, "link opening")
-                xdabo_ok = run_xdabo_flow(page, tier)
+                xdabo_ok = run_xdabo_flow(page, tier, link)
                 if xdabo_ok:
                     log(tier, "check cleared")
                     gate_done = True

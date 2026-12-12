@@ -250,7 +250,11 @@ BLUESKY = [
     "https://bsky.app/profile/techthings.bsky.social/post/3n3wlbzsyi224",
 ]
 XDABO = [
-    "https://xdabo.com/zqCY",
+    "https://xdabo.com/67Xb5l?utm_source=youtube&utm_medium=video_description",
+    "https://xdabo.com/tCj4b?utm_source=youtube&utm_medium=video_description",
+    "https://xdabo.com/RMRlzX?utm_source=youtube&utm_medium=video_description",
+    "https://xdabo.com/aqEZuQ?utm_source=youtube&utm_medium=video_description",
+    "https://xdabo.com/zqCY?utm_source=youtube&utm_medium=video_description",
 ]
 SHRINEARN = [
     "https://srnky.com/Bgb06RY",
