@@ -239,9 +239,11 @@ BROWSERS = {
 
 # Links
 ADSTERRA = [
-    "https://asiafilm.org/4/128400cc77dee6c47bf81712561b08b8",
-    "https://asiafilm.org/4/aa421aaaf6d01b465ab51c4143c24907",
-    "https://auctionr.org/4/4639ef4586aadfb9b6052c175cb96611",
+    "https://asiafilm.org/4/2559795d14eee0bb17e7e9f65c7a3282?utm_source=bluesky&utm_medium=social",
+    "https://asiafilm.org/4/7b1701ff1fe7dd6a1caaf7ad8f271385?utm_source=bluesky&utm_medium=social",
+    "https://auctionr.org/4/8cf01a61cf3ef984c45b507e299103e2?utm_source=bluesky&utm_medium=social",
+    "https://asiafilm.org/4/c6dc0f6bab48cb237c30b3fbbab81cbe?utm_source=youtube&utm_medium=video_description",
+    "https://asiafilm.org/4/fad578f4161094abf806fdfd4b3fe72b?utm_source=youtube&utm_medium=video_description",
 ]
 BLUESKY = [
     "https://bsky.app/profile/techthings.bsky.social/post/3n3wlmucr3224",

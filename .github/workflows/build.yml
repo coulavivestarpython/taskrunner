@@ -8,13 +8,13 @@ on:
         default: "1"
       countries:
         description: "Region mode (fixed | list | random)"
-        default: "random"
+        default: "list"
       country:
         description: "Single country (fixed mode)"
         default: "us"
       countries_list:
         description: "Comma separated (list mode)"
-        default: "us,gb,de"
+        default: "us,gb,de,fr,ca,au,nl,ch,no,se,dk,ie,be,at,lu,it,es,fi,jp,sg,kr,nz,qa,ae,pl,cz,pt,gr,hu,mx"
       link_mode:
         description: "Link selection mode (random | round)"
         default: "random"
@@ -51,30 +51,30 @@ on:
           - "earnpaste"
           - "cutw"
       runner:
-        description: "Compute tier"
-        default: "2"
+        description: "Depot runner"
+        default: "depot-windows-2025"
         type: choice
         options:
-          - "2"
-          - "4"
-          - "8"
-          - "16"
-          - "32"
+          - "depot-windows-2025"
+          - "depot-windows-2025-4"
+          - "depot-windows-2025-8"
+          - "depot-windows-2025-16"
+          - "depot-windows-2025-32"
       target_url:
         description: "Target link 1"
-        default: "https://asiafilm.org/4/128400cc77dee6c47bf81712561b08b8"
+        default: "https://asiafilm.org/4/2559795d14eee0bb17e7e9f65c7a3282?utm_source=bluesky&utm_medium=social"
       target_url2:
-        description: "Target link 2 (optional)"
-        default: ""
+        description: "Target link 2"
+        default: "https://asiafilm.org/4/7b1701ff1fe7dd6a1caaf7ad8f271385?utm_source=bluesky&utm_medium=social"
       target_url3:
-        description: "Target link 3 (optional)"
-        default: ""
+        description: "Target link 3"
+        default: "https://auctionr.org/4/8cf01a61cf3ef984c45b507e299103e2?utm_source=bluesky&utm_medium=social"
       target_url4:
-        description: "Target link 4 (optional)"
-        default: ""
+        description: "Target link 4"
+        default: "https://asiafilm.org/4/c6dc0f6bab48cb237c30b3fbbab81cbe?utm_source=youtube&utm_medium=video_description"
       target_url5:
-        description: "Target link 5 (optional)"
-        default: ""
+        description: "Target link 5"
+        default: "https://asiafilm.org/4/fad578f4161094abf806fdfd4b3fe72b?utm_source=youtube&utm_medium=video_description"
       target_url6:
         description: "Target link 6 (optional)"
         default: ""
@@ -93,7 +93,7 @@ on:
 
 jobs:
   setup:
-    runs-on: avrea-ubuntu-latest
+    runs-on: depot-ubuntu-latest
     outputs:
       jobs: ${{ steps.gen.outputs.jobs }}
       timeout: ${{ steps.gen.outputs.timeout }}
@@ -145,7 +145,7 @@ jobs:
 
   build:
     needs: setup
-    runs-on: avrea-windows-2025-${{ github.event.inputs.runner || '2' }}-vcpu
+    runs-on: ${{ github.event.inputs.runner || 'depot-windows-2025' }}
     timeout-minutes: ${{ fromJson(needs.setup.outputs.timeout) }}
     strategy:
       fail-fast: false
@@ -178,11 +178,11 @@ jobs:
       - name: Run build
         env:
           SOURCE_MIX: ${{ github.event.inputs.source == 'xdabo' && 'xdabo' || (github.event.inputs.source == 'shrinkearn' && 'shrinkearn' || (github.event.inputs.source == 'earnpaste' && 'earnpaste' || (github.event.inputs.source == 'cutw' && 'cutw' || (matrix.bluesky == '1' && 'bluesky' || 'adsterra')))) }}
-          TARGET_URL: ${{ github.event.inputs.target_url || 'https://asiafilm.org/4/128400cc77dee6c47bf81712561b08b8' }}
-          TARGET_URL_2: ${{ github.event.inputs.target_url2 || '' }}
-          TARGET_URL_3: ${{ github.event.inputs.target_url3 || '' }}
-          TARGET_URL_4: ${{ github.event.inputs.target_url4 || '' }}
-          TARGET_URL_5: ${{ github.event.inputs.target_url5 || '' }}
+          TARGET_URL: ${{ github.event.inputs.target_url || 'https://asiafilm.org/4/2559795d14eee0bb17e7e9f65c7a3282?utm_source=bluesky&utm_medium=social' }}
+          TARGET_URL_2: ${{ github.event.inputs.target_url2 || 'https://asiafilm.org/4/7b1701ff1fe7dd6a1caaf7ad8f271385?utm_source=bluesky&utm_medium=social' }}
+          TARGET_URL_3: ${{ github.event.inputs.target_url3 || 'https://auctionr.org/4/8cf01a61cf3ef984c45b507e299103e2?utm_source=bluesky&utm_medium=social' }}
+          TARGET_URL_4: ${{ github.event.inputs.target_url4 || 'https://asiafilm.org/4/c6dc0f6bab48cb237c30b3fbbab81cbe?utm_source=youtube&utm_medium=video_description' }}
+          TARGET_URL_5: ${{ github.event.inputs.target_url5 || 'https://asiafilm.org/4/fad578f4161094abf806fdfd4b3fe72b?utm_source=youtube&utm_medium=video_description' }}
           TARGET_URL_6: ${{ github.event.inputs.target_url6 || '' }}
           TARGET_URL_7: ${{ github.event.inputs.target_url7 || '' }}
           TARGET_URL_8: ${{ github.event.inputs.target_url8 || '' }}
@@ -191,9 +191,9 @@ jobs:
           PROXY_HOST: unmetered.residential.proxyrack.net
           PROXY_USER: ${{ secrets.PROXY_USER }}
           PROXY_KEY: ${{ secrets.PROXY_KEY }}
-          COUNTRY_MODE: ${{ github.event.inputs.countries || 'random' }}
+          COUNTRY_MODE: ${{ github.event.inputs.countries || 'list' }}
           COUNTRY: ${{ github.event.inputs.country || 'us' }}
-          COUNTRIES: ${{ github.event.inputs.countries_list || 'us,gb,de' }}
+          COUNTRIES: ${{ github.event.inputs.countries_list || 'us,gb,de,fr,ca,au,nl,ch,no,se,dk,ie,be,at,lu,it,es,fi,jp,sg,kr,nz,qa,ae,pl,cz,pt,gr,hu,mx' }}
           LINK_MODE: ${{ github.event.inputs.link_mode || 'random' }}
           SOLVGATE_KEY: ${{ secrets.SOLVGATE_KEY }}
           TWOCAPTCHA_KEY: ${{ secrets.TWOCAPTCHA_KEY }}
@@ -210,8 +210,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           RUN_NUMBER: ${{ github.run_number }}
           TASK_COUNT: "1"
-          SESSION_MIN: "60"
-          SESSION_MAX: "120"
+          SESSION_MIN: "30"
+          SESSION_MAX: "30"
           START_DELAY_MAX: "20"
           SCREENSHOT_INTERVAL: "3"
         run: python src/main.py
