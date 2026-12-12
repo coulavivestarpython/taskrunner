@@ -202,6 +202,7 @@ def run_job(job_id, tier, country, device, click_target):
                 session_len = random.randint(SESSION_MIN, SESSION_MAX)
                 t0 = time.time()
                 next_shot = t0 + SCREENSHOT_INTERVAL
+                next_scroll = t0 + random.uniform(5, 15)
                 click_done = False
                 click_at = random.uniform(20, min(60, session_len * 0.7)) if click_target > 0 else None
 
@@ -212,6 +213,14 @@ def run_job(job_id, tier, country, device, click_target):
                         except Exception:
                             pass
                         next_shot += SCREENSHOT_INTERVAL
+
+                    # periodic human-like scrolling during the session
+                    if time.time() >= next_scroll:
+                        try:
+                            human_scroll(page)
+                        except Exception:
+                            pass
+                        next_scroll = time.time() + random.uniform(15, 40)
 
                     if click_at and not click_done and elapsed >= click_at:
                         click_done = True
